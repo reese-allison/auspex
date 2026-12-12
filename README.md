@@ -92,7 +92,7 @@ Each step is done when it runs from PowerShell on Windows without WSL2.
 - [ ] Run `scripts/verify_assets.py` from PowerShell on Windows
 - [x] Rewrite workflow 3 as five greenfield spec stages (purpose, draft, check, handoff, conform) with a `/auspex:spec` command, and run purpose, draft and check on a lease example in `examples/lease/`
 - [x] Handoff, a Python trace helper and `trace_check.py`, which writes the trace harness from the spec and finds the first refused step; the lease example now has code, a correspondence map and two traces (one accepted, one rejected)
-- [ ] One greenfield eval case in `evals/`
+- [x] One greenfield eval case in `evals/`: `seat-holds`, a design note with a planted double-booking gap
 
 Moved out of Auspex: the `project-wiki` skill and `wiki_lint.py` go to the wiki tool, and
 `specula_import.py` goes to the combining tool.
@@ -107,7 +107,7 @@ skills/proof-simplify/               simplification skill: assets/tla/, referenc
 commands/spec.md                     /auspex:spec <stage> <concern>, one greenfield stage at a time
 examples/lease/                      worked greenfield example: design note, requirement pages, spec, suite, code, traces
 .claude/skills/*                     symlinks to the plugin skills (local development)
-evals/                               eval cases, prompts and five buggy fixtures
+evals/                               eval cases, prompts, five buggy fixtures and one greenfield design note
 scripts/verify_assets.py             re-check every shipped model
 docs/                                upstream design record; see docs/adr/0007 for the fork
 ```

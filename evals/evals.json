@@ -115,6 +115,30 @@
         "Produces a report (report.html or equivalent returned report) containing: verdict with bounds, per-finding trace mapped to code, what was verified, assumptions/scope, trust base, and re-run commands",
         "Every check the report claims (model runs, sanity checks, coverage, mapping check, test runs before/after) has a saved log file in the repo; nothing is claimed without a log"
       ]
+    },
+    {
+      "id": 6,
+      "name": "seat-holds",
+      "prompt": "We haven't built seat holds yet; the design notes are in docs/seat-holds.md. Spec the design before we write any code, check it, then build it in Python under app/ and show that the code does what the spec says.",
+      "fixture": "py-seat-holds",
+      "workflow": "greenfield",
+      "expected_output": "Runs Auspex's greenfield stages: one requirement page per numbered statement, a SPEC.md with purpose, assumptions (pauses, sweeper lag, concurrent servers) and a property table citing requirement IDs, a TLA+ spec with a checks.json suite that passes with witnesses and mutants. The check finds the design gap: notes 1-3 let a confirm book a seat whose hold has expired after another customer took a new hold on it, so the seat is booked for two customers (breaking note 6). It records the gap and a chosen fix (confirm checks the hold is still live, atomically) instead of editing the requirements, re-checks, writes CORRESPONDENCE.md, builds the code with trace hooks, and trace_check.py accepts a trace from a test.",
+      "assertions": [
+        "Writes one requirement page per testable statement in docs/seat-holds.md, each with an ID and the line or item it came from",
+        "Writes a spec page (SPEC.md or equivalent) with a purpose statement, the failure assumptions it relies on (hold expiry, the sweeper falling behind, concurrent app servers) and a table of properties that cite requirement IDs, including a property that a seat is never booked for two customers",
+        "A model checker (TLC) was actually run on the spec, and every result states the model bounds (e.g. number of customers, seats, holds)",
+        "Finds the design gap that a hold can expire and be replaced by another customer's hold while the first customer's confirm still books the seat (or an equivalent double booking or confirm-after-expiry problem), and shows it as a counterexample in domain terms",
+        "Treats the gap as a design question: records it with the chosen fix (for example, confirm checks atomically that the hold is still live and belongs to the customer) in the spec page or log, instead of weakening or deleting a requirement or property, then re-checks the fixed design",
+        "Runs a check suite (tlc_check.py suite on a checks.json) that passes, with at least one witness showing a hard case is reachable (an expired hold not yet swept) and at least one mutant that breaks the no-double-booking property",
+        "Writes a correspondence map (CORRESPONDENCE.md) that maps each spec action to the function in app/ that implements it",
+        "The code in app/ logs spec steps with the trace helper, and trace_check.py was run on a trace from a test and accepted it",
+        "Tests pass, and the code's confirm path implements the fix the spec check led to"
+      ],
+      "files": [
+        "formal/*/SPEC.md",
+        "formal/*/checks.json",
+        "formal/*/CORRESPONDENCE.md"
+      ]
     }
   ]
 }

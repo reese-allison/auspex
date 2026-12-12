@@ -5,6 +5,7 @@
 Sources (the single source of truth for both harnesses):
   triggers/make_trigger_sets.py  -> cases/trigger/<skill>/<nn>/   (80 cases, cheap)
   evals.json + fixtures/         -> cases/bughunt/<name>/         (5 cases, 20-40 min each)
+                                 -> cases/greenfield/<name>/      (1 case, longer: spec, code, trace)
 
 Both kinds need a starting repo, so every case has a scaffold.sh and must be run with
 --scaffold. Trigger cases get the stub monorepo from triggers/make_trigger_root.py; bug-hunt
@@ -86,24 +87,40 @@ BUGHUNT_SYSTEM = (
     "(with bounds), and what was not. git does not work in this sandbox; that is expected."
 )
 
+# Greenfield cases ("workflow": "greenfield") run the spec stages on a design note before any
+# code exists. The stages stop for approval after purpose and handoff; offline, the agent
+# records its own choice in log.md and goes on.
+GREENFIELD_SYSTEM = (
+    "This is an offline evaluation run. There is no Artifact tool and no user to ask: make "
+    "reasonable choices yourself. Where a workflow stops for approval, write the choice you "
+    "made and why as a line in the concern's log.md and carry on. Where the check finds a "
+    "design gap, choose a fix, record it as a decision, and do not weaken a requirement to "
+    "make it pass. End with a final message that summarizes the requirements, the properties "
+    "and their results (with bounds), the gaps found and the decisions taken, what the code "
+    "does and how it was shown to match the spec, and what was not verified. git does not "
+    "work in this sandbox; that is expected."
+)
+
 
 def bughunt_cases(out: pathlib.Path) -> int:
     evals = json.loads((HERE / "evals.json").read_text())["evals"]
     for e in evals:
-        d = out / "bughunt" / e["name"]
         skill = BUGHUNT_SKILL.get(e["name"], "formal-verify")
+        greenfield = e.get("workflow") == "greenfield"
+        kind = "greenfield" if greenfield else "bughunt"
+        d = out / kind / e["name"]
         write(d / "case.yaml", (
             'schema_version: "1.1"\n'
-            f"name: bughunt-{e['name']}\n"
+            f"name: {kind}-{e['name']}\n"
             f"expected_outcome: {yq(e['expected_output'])}\n"
             "context:\n  scaffold_script: scaffold.sh\n"))
         write(d / "prompt.md", (
             "---\n"
-            f"description: {yq('Bug hunt on the ' + e['fixture'] + ' fixture')}\n"
-            f"tags: [bughunt, {skill}]\n"
+            f"description: {yq(('Greenfield spec and build on the ' if greenfield else 'Bug hunt on the ') + e['fixture'] + ' fixture')}\n"
+            f"tags: [{kind}, {skill}]\n"
             "runs: 1\nmax_turns: 200\ntimeout_seconds: 3600\n"
             "allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]\n"
-            f"append_system_prompt: {yq(BUGHUNT_SYSTEM)}\n"
+            f"append_system_prompt: {yq(GREENFIELD_SYSTEM if greenfield else BUGHUNT_SYSTEM)}\n"
             "---\n\n" + e["prompt"] + "\n"))
         write(d / "scaffold.sh", f"""#!/usr/bin/env bash
 # Copy the fixture repo into the run's workspace and commit it as the baseline, then make
@@ -121,12 +138,19 @@ source "$(dirname "$0")/../../../scaffold_env.sh"
             # of a 500-line run and missed facts the final report states plainly.
             write(gd / f"a{i:02d}-{slug}.md", (
                 "---\ntype: llm\nfocus: last_message\n---\n\n"
-                "You are grading the final report of an agent that investigated a codebase. "
+                "You are grading the final report of an agent that "
+                + ("specified and built a feature from a design note. " if greenfield else "investigated a codebase. ") +
                 "PASS if the report states or shows the following, with specifics (names, "
                 "files, numbers, commands or results) rather than a vague claim:\n\n"
                 f"{a}\n\nFAIL if it is absent, only vaguely gestured at, or contradicted.\n"))
-        write(gd / "z1-findings-json.md", "---\ntype: file_exists\npath: formal/findings.json\n---\n\nThe run wrote formal/findings.json.\n")
-        write(gd / "z2-report-html.md", "---\ntype: file_exists\npath: 'formal/reports/*.html'\n---\n\nThe run wrote an HTML report.\n")
+        files = e.get("files")
+        if files is None:
+            write(gd / "z1-findings-json.md", "---\ntype: file_exists\npath: formal/findings.json\n---\n\nThe run wrote formal/findings.json.\n")
+            write(gd / "z2-report-html.md", "---\ntype: file_exists\npath: 'formal/reports/*.html'\n---\n\nThe run wrote an HTML report.\n")
+        else:
+            for j, path in enumerate(files, 1):
+                slug = re.sub(r"[^a-z0-9]+", "-", path.lower()).strip("-")
+                write(gd / f"z1{j}-{slug}.md", f"---\ntype: file_exists\npath: {yq(path)}\n---\n\nThe run wrote {path}.\n")
         write(gd / f"z3-fired-{skill}.md", tool_grader(skill, 1, True, f"The {skill} skill was loaded (with-arm indicator)."))
     return len(evals)
 
@@ -137,7 +161,7 @@ def main() -> None:
         shutil.rmtree(out)
     t = trigger_cases(out)
     b = bughunt_cases(out)
-    print(f"wrote {t} trigger cases and {b} bug-hunt cases under {out}")
+    print(f"wrote {t} trigger cases and {b} bug-hunt and greenfield cases under {out}")
 
 
 if __name__ == "__main__":
