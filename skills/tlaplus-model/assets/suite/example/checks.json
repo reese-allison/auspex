@@ -2,7 +2,18 @@
   "spec": "Counter.tla",
   "purpose": {
     "statement": "Every worker's increment lands exactly once (no lost updates), and every worker eventually finishes.",
-    "properties": ["NoLostUpdate", "Termination"]
+    "properties": [
+      "NoLostUpdate",
+      "Termination"
+    ]
+  },
+  "cites": {
+    "wiki": "wiki",
+    "map": {
+      "Termination": [
+        "REQ-2"
+      ]
+    }
   },
   "checks": [
     {
@@ -36,7 +47,12 @@
       "name": "mutant: no lock guard -> lost update",
       "kind": "mutant",
       "cfg": "Counter.cfg",
-      "mutate": [{"old": "Acquire: await lock = NULL; lock := self;", "new": "Acquire: lock := self;"}],
+      "mutate": [
+        {
+          "old": "Acquire: await lock = NULL; lock := self;",
+          "new": "Acquire: lock := self;"
+        }
+      ],
       "expect": "safety",
       "expect_property": "NoLostUpdate",
       "targets": "NoLostUpdate"
@@ -45,14 +61,24 @@
       "name": "mutant: never release -> deadlock",
       "kind": "mutant",
       "cfg": "Counter.cfg",
-      "mutate": [{"old": "Release: lock := NULL;", "new": "Release: skip;"}],
+      "mutate": [
+        {
+          "old": "Release: lock := NULL;",
+          "new": "Release: skip;"
+        }
+      ],
       "expect": "deadlock"
     },
     {
       "name": "mutant: no fairness -> termination fails",
       "kind": "mutant",
       "cfg": "Counter.cfg",
-      "mutate": [{"old": "fair process worker", "new": "process worker"}],
+      "mutate": [
+        {
+          "old": "fair process worker",
+          "new": "process worker"
+        }
+      ],
       "expect": "liveness",
       "targets": "Termination"
     }

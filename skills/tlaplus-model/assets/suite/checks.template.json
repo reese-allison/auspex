@@ -4,6 +4,7 @@
     "statement": "One or two sentences: what must always hold, and what must eventually happen.",
     "properties": ["PurposeSafetyProperty", "PurposeLivenessProperty"]
   },
+  "cites": {"wiki": "../wiki", "map": {}},
   "waivers": {},
   "checks": [
     {

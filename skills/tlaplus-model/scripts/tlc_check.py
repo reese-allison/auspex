@@ -119,6 +119,68 @@ def parse_cfg(text: str) -> dict[str, list[str]]:
     return sections
 
 
+def cfg_constants(text: str) -> frozenset[str]:
+    """The CONSTANT assignments of a cfg as normalized "Name=value" strings.
+
+    Two checks run at the same bounds when these sets are equal. Set values are
+    compared without regard to element order, so {p1, p2} equals {p2, p1}.
+    """
+    words = parse_cfg(text).get("CONSTANT", [])
+    out, i = [], 0
+    while i < len(words):
+        if i + 1 < len(words) and words[i + 1] in ("=", "<-"):
+            name, op, j = words[i], words[i + 1], i + 2
+            value = []
+            while j < len(words) and not (j + 1 < len(words) and words[j + 1] in ("=", "<-")
+                                          and re.fullmatch(r"[A-Za-z_]\w*", words[j])
+                                          and (not value or value[-1] not in ("{", ","))):
+                value.append(words[j])
+                j += 1
+            v = "".join(value)
+            if v.startswith("{") and v.endswith("}"):
+                items = [x for x in v[1:-1].split(",") if x]
+                v = "{" + ",".join(sorted(items)) + "}"
+            out.append(f"{name}{op}{v}")
+            i = j
+        else:
+            i += 1
+    return frozenset(out)
+
+
+CITE_TAG = re.compile(r"@cite\s+([^\s*)][^\n*)]*)")
+ID_FORM = re.compile(r"^[A-Za-z]+-\d+$")
+
+
+def find_cites(spec_text: str, name: str) -> list[str] | None:
+    """The @cite entries attached to operator `name`, or None if it isn't defined.
+
+    A cite counts when it sits in the comment lines directly above the definition, on
+    the definition line, or in its body (up to the next blank line).
+    """
+    lines = spec_text.splitlines()
+    pat = re.compile(rf"^\s*{re.escape(name)}\s*(\(.*\))?\s*==")
+    for i, line in enumerate(lines):
+        if not pat.match(line):
+            continue
+        start = i
+        while start > 0 and re.match(r"^\s*(\\\*|\(\*|\*)", lines[start - 1]):
+            start -= 1
+        end = i
+        while end + 1 < len(lines) and lines[end + 1].strip():
+            end += 1
+        cites = []
+        for chunk in lines[start:end + 1]:
+            for m in CITE_TAG.finditer(chunk):
+                cites += [c.strip() for c in re.split(r"[,\s]+", m.group(1)) if c.strip()]
+        return cites
+    return None
+
+
+def wiki_ids(wiki: Path) -> set[str]:
+    """IDs that have a page in the wiki: the file stem of every Markdown page, upper-cased."""
+    return {p.stem.upper() for p in wiki.rglob("*.md")}
+
+
 def cfg_names(sections: dict[str, list[str]], key: str) -> list[str]:
     return [w for w in sections.get(key, []) if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", w)]
 
@@ -321,6 +383,18 @@ def audit(manifest: dict, checks: list[Check], results: list[dict]) -> list[str]
         need("purpose_properties", bool(purpose.get("properties")),
              "purpose lists no properties")
 
+    # Same bounds: a witness or mutant only speaks for a main run that uses the same
+    # constants. A mutant caught in a bigger model, or a witness reached in a different
+    # one, says nothing about the model the real claim was checked in.
+    main_bounds = {cfg_constants(r["cfg_text"]) for r in passing_main}
+    for c, r in zip(checks, results):
+        if c.kind in ("witness", "mutant") and main_bounds:
+            need(f"same_bounds:{c.name}", cfg_constants(r.get("cfg_text", "")) in main_bounds,
+                 f"'{c.name}' runs with different constants from every passing main check, "
+                 "so it doesn't show anything about the checked model")
+
+    problems += cite_problems(manifest, checks, results, passing_main, need)
+
     for c, r in zip(checks, results):
         s = parse_cfg(r.get("cfg_text", ""))
         dl = [w.upper() for w in s.get("CHECK_DEADLOCK", [])]
@@ -329,6 +403,49 @@ def audit(manifest: dict, checks: list[Check], results: list[dict]) -> list[str]
         if cfg_names(s, "PROPERTY") and (s.get("SYMMETRY") or s.get("CONSTRAINT")):
             problems.append(f"'{c.name}': PROPERTY combined with SYMMETRY/CONSTRAINT: liveness "
                             "results are unreliable. Use a separate liveness model")
+    return problems
+
+
+def cite_problems(manifest: dict, checks: list[Check], results: list[dict],
+                  passing_main: list[dict], need) -> list[str]:
+    """Cite check, on when the manifest has a "cites" section.
+
+    Every invariant and property that a passing main check relies on (TypeOK aside) and
+    every purpose property must carry `\\* @cite REQ-n` (or ADR-n, a raw/ path or a URL)
+    next to its definition, or an entry in cites.map for operators the spec can't
+    annotate (such as PlusCal's generated Termination). With cites.wiki set, every ID
+    must have a page in that wiki.
+    """
+    conf = manifest.get("cites")
+    if not conf:
+        return []
+    base = Path(manifest.get("_dir", "."))
+    spec_text = (base / manifest["spec"]).read_text(encoding="utf-8")
+    names: list[str] = []
+    for r in passing_main:
+        s = parse_cfg(r["cfg_text"])
+        names += cfg_names(s, "INVARIANT") + cfg_names(s, "PROPERTY")
+    names += (manifest.get("purpose") or {}).get("properties", [])
+    names = [n for n in dict.fromkeys(names) if not n.startswith("TypeOK")]
+    manual = conf.get("map", {})
+    wiki = (base / conf["wiki"]).resolve() if conf.get("wiki") else None
+    known = wiki_ids(wiki) if wiki and wiki.is_dir() else None
+    problems = []
+    if wiki and known is None:
+        problems.append(f"cites.wiki points at {wiki}, which isn't a folder")
+    for n in names:
+        found = find_cites(spec_text, n)
+        cites = list(manual.get(n, [])) + (found or [])
+        if found is None and n not in manual:
+            need(f"cite:{n}", False, f"{n} is checked but not defined in {manifest['spec']}, "
+                 "so it can't carry a cite (add it to cites.map)")
+            continue
+        need(f"cite:{n}", bool(cites), f"{n} has no @cite: say which requirement or decision it encodes")
+        for c in cites:
+            if known is not None and ID_FORM.match(c) and c.upper() not in known:
+                problems.append(f"{n} cites {c}, which has no page in {wiki}")
+            elif "/" in c and "://" not in c and wiki is not None and not (wiki.parent / c).exists():
+                problems.append(f"{n} cites {c}, which doesn't exist under {wiki.parent}")
     return problems
 
 
@@ -384,6 +501,7 @@ def prepare(spec: Path, jar: Path, java_opts: list[str], no_translate: bool):
 def cmd_suite(a) -> int:
     mpath = Path(a.manifest).resolve()
     manifest = json.loads(mpath.read_text(encoding="utf-8"))
+    manifest["_dir"] = str(mpath.parent)
     spec = (mpath.parent / manifest["spec"]).resolve()
     if not spec.is_file():
         die(f"error: spec not found: {spec}")

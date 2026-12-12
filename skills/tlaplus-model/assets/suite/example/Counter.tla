@@ -15,6 +15,7 @@ define
             /\ lock \in Procs \cup {NULL}
 
   \* Purpose (safety): once everyone is done, no increment was lost.
+  \* @cite REQ-1
   NoLostUpdate == (\A p \in Procs: pc[p] = "Done") => counter = Cardinality(Procs)
 
   \* Reachability witnesses: each MUST be violated.

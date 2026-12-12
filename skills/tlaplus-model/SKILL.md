@@ -119,7 +119,19 @@ and classifies results by exit code (an evaluation or parse error never counts a
 expected failure). It **fails the suite** when a witness passes, a mutant survives, a
 `CHECK_DEADLOCK FALSE` has no written reason, a temporal property has no passing check, a
 purpose property is unchecked or untargeted by any mutant, or `SYMMETRY`/`CONSTRAINT` is mixed
-with a `PROPERTY`. A skip needs a waiver with a reason in the manifest, so it shows in the report.
+with a `PROPERTY`. It also fails when a witness or mutant runs with different constants from
+every passing main check, since a mutant caught in a bigger model says nothing about the model
+you checked. A skip needs a waiver with a reason in the manifest, so it shows in the report.
+
+Add a `cites` section to make every checked property name the requirement it encodes. Each
+invariant and property used by a passing main check (`TypeOK` aside) and each purpose property
+then needs a `\* @cite REQ-1` comment directly above or on its definition. Operators you can't
+annotate, like PlusCal's generated `Termination`, go in `cites.map`. With `cites.wiki` set,
+every ID must have a page (`REQ-1.md`) in that folder:
+
+```json
+"cites": {"wiki": "../wiki", "map": {"Termination": ["REQ-2"]}}
+```
 
 Witness and mutant recipes are in `references/check-recipes.md`. For the mistake each
 *Practical TLA+* chapter teaches you to avoid, see `references/chapter-rules.md`.
