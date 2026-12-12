@@ -144,7 +144,7 @@ def main(argv: list[str]) -> int:
                     capture_output=True, text=True, errors="replace")
     if sany.returncode != 0:
         for line in (sany.stdout + sany.stderr).splitlines():
-            if not line.startswith(("Parsing file", "Semantic processing")):
+            if not line.startswith(("Parsing file", "Semantic processing", "Picked up ")):
                 print(line)
         print("RESULT: parse/semantic error (SANY)")
         return 150
