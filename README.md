@@ -73,7 +73,7 @@ formal/
   bounds", never "correct".
 
 `scripts/verify_assets.py` re-checks every shipped model, the check-suite example, `mutate.py`, `tlc_summarize.py` and the greenfield lease example and its trace replay. All 33
-checks passed on Linux with TLC v1.8.0 on Dec 12, 2026; a run from PowerShell is still to do. The upstream results and evaluation numbers are in
+checks passed on Dec 12, 2026, both on Linux and from PowerShell on Windows 11 (Python 3.13, Java 21), with the TLC v1.8.0 release from `setup_tla.py`. The upstream results and evaluation numbers are in
 [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills).
 
 ## Build plan
@@ -89,7 +89,7 @@ Each step is done when it runs from PowerShell on Windows without WSL2.
 - [x] Port `tlc.sh`, `setup_tla.sh`, `doctor.sh` and `verify-assets.sh` to Python
 - [x] Merge tla-skill into `tlaplus-model`, with a JSON check manifest and its suite checks: property coverage, mutant adequacy, same bounds and the cite check. The cite check finds `@cite` IDs and checks each has a page in the wiki folder the manifest names; the wiki tool checks the pages themselves.
 - [x] `mutate.py` (guard, assign, compare and fairness mutants, with a report of which property caught which) and `tlc_summarize.py` (result and first counterexample as a short changed-values table)
-- [ ] Run `scripts/verify_assets.py` from PowerShell on Windows
+- [x] Run `scripts/verify_assets.py` from PowerShell on Windows: 33 of 33 passed
 - [x] Rewrite workflow 3 as five greenfield spec stages (purpose, draft, check, handoff, conform) with a `/auspex:spec` command, and run purpose, draft and check on a lease example in `examples/lease/`
 - [x] Handoff, a Python trace helper and `trace_check.py`, which writes the trace harness from the spec and finds the first refused step; the lease example now has code, a correspondence map and two traces (one accepted, one rejected)
 - [x] One greenfield eval case in `evals/`: `seat-holds`, a design note with a planted double-booking gap
