@@ -72,7 +72,7 @@ formal/
 - **Bounds are always stated.** A passing check means "no counterexample within these
   bounds", never "correct".
 
-`scripts/verify_assets.py` re-checks every shipped model, the check-suite example, `mutate.py`, `tlc_summarize.py` and the greenfield lease example. All 31
+`scripts/verify_assets.py` re-checks every shipped model, the check-suite example, `mutate.py`, `tlc_summarize.py` and the greenfield lease example and its trace replay. All 33
 checks passed on Linux with TLC v1.8.0 on Dec 12, 2026; a run from PowerShell is still to do. The upstream results and evaluation numbers are in
 [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills).
 
@@ -91,7 +91,7 @@ Each step is done when it runs from PowerShell on Windows without WSL2.
 - [x] `mutate.py` (guard, assign, compare and fairness mutants, with a report of which property caught which) and `tlc_summarize.py` (result and first counterexample as a short changed-values table)
 - [ ] Run `scripts/verify_assets.py` from PowerShell on Windows
 - [x] Rewrite workflow 3 as five greenfield spec stages (purpose, draft, check, handoff, conform) with a `/auspex:spec` command, and run purpose, draft and check on a lease example in `examples/lease/`
-- [ ] Handoff, a Python trace helper and `trace_check.py`, reusing the CacheAside trace harness and `correspondence_check.py`
+- [x] Handoff, a Python trace helper and `trace_check.py`, which writes the trace harness from the spec and finds the first refused step; the lease example now has code, a correspondence map and two traces (one accepted, one rejected)
 - [ ] One greenfield eval case in `evals/`
 
 Moved out of Auspex: the `project-wiki` skill and `wiki_lint.py` go to the wiki tool, and
@@ -105,7 +105,7 @@ skills/formal-verify/                orchestrator: workflows, correspondence, re
 skills/tlaplus-model/                TLA+ skill: scripts/, assets/patterns/, references/
 skills/proof-simplify/               simplification skill: assets/tla/, references/
 commands/spec.md                     /auspex:spec <stage> <concern>, one greenfield stage at a time
-examples/lease/                      worked greenfield example: design note, requirement pages, spec, suite
+examples/lease/                      worked greenfield example: design note, requirement pages, spec, suite, code, traces
 .claude/skills/*                     symlinks to the plugin skills (local development)
 evals/                               eval cases, prompts and five buggy fixtures
 scripts/verify_assets.py             re-check every shipped model

@@ -183,6 +183,10 @@ Not covered: <bigger sizes, unwritten properties, waivers, abstractions, simulat
   and replay them through the spec. `assets/patterns/CacheAside/TraceCacheAside.tla` is a
   working harness (`trace-ok.ndjson` is accepted; `trace-drift.ndjson` is rejected with
   exit 10). See `references/trace-validation.md`.
+  For a new spec, `scripts/trace_check.py` writes the harness for you: the code logs steps
+  with `assets/trace/python/auspex_trace.py`, a small `trace.json` maps them onto the spec,
+  and the script says which traces are legal and, for a rejected one, the first step the
+  spec refuses. `examples/lease/` at the repo root is a worked run.
 - **Model-based testing:** generate traces from the model and drive the real code with them
   (`quint run --mbt`, or TLC `-simulate` with `-dumpTrace json`).
 - **Refinement:** show a detailed spec implements a simple one (`INSTANCE … WITH`, checked as

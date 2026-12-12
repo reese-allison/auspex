@@ -26,6 +26,7 @@ TLC = SK / "tlaplus-model" / "scripts" / "tlc.py"
 SUITE = SK / "tlaplus-model" / "scripts" / "tlc_check.py"
 MUTATE = SK / "tlaplus-model" / "scripts" / "mutate.py"
 SUMMARIZE = SK / "tlaplus-model" / "scripts" / "tlc_summarize.py"
+TRACE_CHECK = SK / "tlaplus-model" / "scripts" / "trace_check.py"
 SUITE_EXAMPLE = SK / "tlaplus-model" / "assets" / "suite" / "example"
 LEASE_EXAMPLE = ROOT / "examples" / "lease"
 PATTERNS = SK / "tlaplus-model" / "assets" / "patterns"
@@ -116,7 +117,18 @@ def main() -> int:
         print(f"  {'ok  ' if ok else 'FAIL'}  {'LostUpdate MC_bug tlc_summarize.py':<37} exit {code}"
               + ("" if ok else " (want 1, the invariant and a table)"))
         failed += not ok
-    total = len(CHECKS) + 4
+        # Conform: the lease code's good trace is accepted, the planted bug is refused at step 9.
+        print("== Trace replay (greenfield conform)")
+        lf = LEASE_EXAMPLE / "formal" / "lease"
+        for trace, want, needle in (("trace-ok.ndjson", 0, "[accepted]"),
+                                    ("trace-bug.ndjson", 1, "step 9 of 10")):
+            r = subprocess.run([sys.executable, str(TRACE_CHECK), str(lf / "trace.json"),
+                                str(LEASE_EXAMPLE / "code" / trace)], capture_output=True, text=True)
+            ok = r.returncode == want and needle in r.stdout
+            print(f"  {'ok  ' if ok else 'FAIL'}  {'lease ' + trace:<37} exit {r.returncode}"
+                  + ("" if ok else f" (want {want} and '{needle}')"))
+            failed += not ok
+    total = len(CHECKS) + 6
     for f in SK.rglob("*_TTrace_*.tla"):
         f.unlink(missing_ok=True)
     print(f"== {total} checks, {'all passed' if not failed else f'{failed} FAILED'}")

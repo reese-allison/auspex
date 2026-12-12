@@ -110,11 +110,13 @@ Auspex never edits requirement pages it did not write.
    of `SPEC.md` in the tlaplus-model report shape, with the bounds.
 4. **Handoff** (`/auspex:spec handoff`). Write `CORRESPONDENCE.md` with each action mapped
    to the function that will own it and each variable to the code state that holds it
-   (paths left blank until the code exists), the trace hook contract, and seed tests from TLC
-   traces and witnesses. **Stop for approval** before coding starts.
-5. **Conform** (`/auspex:spec conform`). Once code exists, run the tests with tracing on
-   and replay each trace against the spec with `trace_check.py`, then run
-   `correspondence_check.py`. A rejected trace names the first step the spec does not
+   (paths left blank until the code exists), the trace hook contract (which `step()` call
+   goes where, using `tlaplus-model/assets/trace/python/auspex_trace.py`), a `trace.json`,
+   and seed tests from TLC traces and witnesses. **Stop for approval** before coding starts.
+5. **Conform** (`/auspex:spec conform`). Once code exists, check that each mapped action
+   calls the trace helper and that `trace.json` sits next to the spec, run the tests with
+   `AUSPEX_TRACE` set, and replay each trace with `trace_check.py`
+   (`tlaplus-model/references/trace-validation.md`). Then run `correspondence_check.py`. A rejected trace names the first step the spec does not
    allow. Runs in CI too (W5); after that, W6 covers drift.
 
 **Exit:** a spec that passes its suite at stated bounds, a `SPEC.md` the user approved, and

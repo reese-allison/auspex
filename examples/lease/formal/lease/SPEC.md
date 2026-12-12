@@ -1,6 +1,6 @@
 # Spec: lease
 
-Status: checked 2026-12-12, one open question for the design owner
+Status: checked 2026-12-12, handed off and conformed 2026-12-12; one open question for the design owner
 Requirements: `../../req` (pages written by Auspex stage 1 from `../../raw/lease-service.md`)
 
 ## Purpose
