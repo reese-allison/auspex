@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SK = ROOT / "skills"
 TLC = SK / "tlaplus-model" / "scripts" / "tlc.py"
 SUITE = SK / "tlaplus-model" / "scripts" / "tlc_check.py"
+MUTATE = SK / "tlaplus-model" / "scripts" / "mutate.py"
+SUMMARIZE = SK / "tlaplus-model" / "scripts" / "tlc_summarize.py"
 SUITE_EXAMPLE = SK / "tlaplus-model" / "assets" / "suite" / "example"
 PATTERNS = SK / "tlaplus-model" / "assets" / "patterns"
 SIMPLIFY = SK / "proof-simplify" / "assets" / "tla"
@@ -87,7 +89,29 @@ def main() -> int:
         else:
             print(f"  FAIL  {name:<37} exit {got} (want 0)")
             failed += 1
-    total = len(CHECKS) + 1
+        # The mutation run: every planted bug in the example must be caught.
+        print("== Mutation and summary scripts")
+        mcopy = Path(tmp) / "mutate-example"
+        shutil.copytree(SUITE_EXAMPLE, mcopy)
+        r = subprocess.run([sys.executable, str(MUTATE), "run", "Counter.tla"], cwd=mcopy,
+                           capture_output=True, text=True)
+        ok = r.returncode == 0 and "6 caught, 0 survived" in r.stdout
+        print(f"  {'ok  ' if ok else 'FAIL'}  {'Counter mutate.py run':<37} exit {r.returncode}"
+              + ("" if ok else " (want 0 and 6 caught)"))
+        failed += not ok
+        # The summary of a known counterexample must name the broken invariant.
+        bug = next(Path(tmp).glob("*-LostUpdate-MC_bug"), None)
+        log = bug / "tlc.log" if bug else None
+        if log and log.is_file():
+            r = subprocess.run([sys.executable, str(SUMMARIZE), str(log)], capture_output=True, text=True)
+            ok = r.returncode == 1 and "invariant violated" in r.stdout and "| # | Action |" in r.stdout
+        else:
+            ok, r = False, None
+        code = r.returncode if r else "none"
+        print(f"  {'ok  ' if ok else 'FAIL'}  {'LostUpdate MC_bug tlc_summarize.py':<37} exit {code}"
+              + ("" if ok else " (want 1, the invariant and a table)"))
+        failed += not ok
+    total = len(CHECKS) + 3
     for f in SK.rglob("*_TTrace_*.tla"):
         f.unlink(missing_ok=True)
     print(f"== {total} checks, {'all passed' if not failed else f'{failed} FAILED'}")

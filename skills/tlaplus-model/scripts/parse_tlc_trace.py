@@ -161,6 +161,10 @@ def from_text(text: str) -> tuple[list[dict], str | None]:
             k, v = line[3:].split(" = ", 1)
             cur["state"][k.strip()] = parse_text_value(v)
             last_var = k.strip()
+        elif not cur["state"] and re.match(r"^[A-Za-z_]\w* = ", line):  # one-variable spec: no "/\\ "
+            k, v = line.split(" = ", 1)
+            cur["state"][k] = parse_text_value(v)
+            last_var = k
         elif line.startswith("   ") and last_var:          # multi-line value continuation
             cur["state"][last_var] = Raw(cur["state"][last_var] + " " + line.strip())
         elif not line.strip():

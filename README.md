@@ -83,7 +83,7 @@ Each step is done when it runs from PowerShell on Windows without WSL2.
 - [x] Fork, then remove `lean-model`, workflow 7, `.lore/`, `.quest/` and the Lean half of the asset check
 - [ ] Port `tlc.sh`, `setup_tla.sh`, `doctor.sh` and `verify-assets.sh` to Python (done; all 27 checks pass on Linux), and run the CacheAside example from PowerShell
 - [x] Merge tla-skill into `tlaplus-model`, with a JSON check manifest and its suite checks: property coverage, mutant adequacy, same bounds and the cite check. The cite check finds `@cite` IDs and checks each has a wiki page; `wiki_lint.py` (step 5) will check the pages themselves.
-- [ ] `mutate.py` and `tlc_summarize.py`
+- [x] `mutate.py` (guard, assign, compare and fairness mutants, with a report of which property caught which) and `tlc_summarize.py` (result and first counterexample as a short changed-values table)
 - [ ] `project-wiki` skill with `wiki_lint.py`
 - [ ] Rewrite workflow 3 as the six greenfield stages and run stages 1 to 4 on a lease example
 - [ ] Handoff, a Python trace helper and `trace_check.py`, reusing the CacheAside trace harness and `correspondence_check.py`

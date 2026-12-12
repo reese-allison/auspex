@@ -30,6 +30,11 @@ prints a step table (action, code pointer, changed variables) produced by `parse
 It exits with TLC's code: 0 ok, 11 deadlock, 12 invariant, 13 temporal/action property,
 10 ASSUME/POSTCONDITION false, 150 parse error. Full CLI notes: `references/tlc-cli.md`.
 
+When a check fails, read `$PY $S/tlc_summarize.py .tlc-out/MC/tlc.log` instead of the raw log.
+It gives the result, the broken property and the first counterexample as one row per step
+with only what changed, cut down to fit. It also reads a `tlc_check.py suite --json` file and
+summarizes each failed check.
+
 ## The modeling loop
 
 0. **Write the purpose first.** Before any spec text, write one or two sentences: what must
@@ -132,6 +137,19 @@ every ID must have a page (`REQ-1.md`) in that folder:
 ```json
 "cites": {"wiki": "../wiki", "map": {"Termination": ["REQ-2"]}}
 ```
+
+To find properties that catch nothing, plant bugs automatically:
+
+```bash
+$PY $S/mutate.py run Spec.tla --cfg MC.cfg      # one mutant per site, then which property caught which
+$PY $S/mutate.py checks Spec.tla --cfg MC.cfg   # the same mutants as checks.json entries
+```
+
+It drops guards, loses updates, moves `<`/`<=` boundaries and removes fairness, in the
+behavior only, never in the properties under check. It fails when a property breaks under no
+mutant, since that property may be vacuous. A surviving mutant needs a look: either it
+changes nothing that matters, or a property is missing. Copy the mutants worth keeping into
+the suite with a `targets` field.
 
 Witness and mutant recipes are in `references/check-recipes.md`. For the mistake each
 *Practical TLA+* chapter teaches you to avoid, see `references/chapter-rules.md`.
