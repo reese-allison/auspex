@@ -73,7 +73,7 @@ formal/
   bounds", never "correct".
 
 `scripts/verify_assets.py` re-checks every shipped model, the check-suite example, `mutate.py`, `tlc_summarize.py` and the greenfield lease example and its trace replay. All 33
-checks passed on Dec 12, 2026, both on Linux and from PowerShell on Windows 11 (Python 3.13, Java 21), with the TLC v1.8.0 release from `setup_tla.py`. The upstream results and evaluation numbers are in
+checks passed on Dec 12, 2026, both on Linux and from PowerShell on Windows (Python 3.13, Java 21), with the TLC v1.8.0 release from `setup_tla.py`. The upstream results and evaluation numbers are in
 [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills).
 
 ## Build plan
