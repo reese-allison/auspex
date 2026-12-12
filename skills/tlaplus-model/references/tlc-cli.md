@@ -49,8 +49,10 @@ safety only) · `CONSTRAINT` (state constraint that prunes exploration; report i
 | 11 | deadlock |
 | 12 | invariant violated |
 | 13 | temporal property **or action property** violated |
-| 14 | evaluation error / failed `Assert` |
-| 150+ | parse, semantic, or config error |
+| 14 | failed `Assert` (some versions also use it for evaluation errors) |
+| 75 / 76 / 77 | evaluation error in the spec, during safety, or during liveness checking |
+| 150 / 151 | spec parse error / config parse error |
+| 255 | other error (SANY also exits 255 on a parse error) |
 
 ## Performance checklist
 
@@ -70,3 +72,33 @@ Alias == [ db |-> db, cache |-> cache, stale |-> (cache # None /\ cache # db),
            inFlight |-> {r \in Readers : rpc[r] = "fill"} ]
 ```
 Add `ALIAS Alias` to the config; each trace state then shows these fields instead of the raw variables.
+
+## PlusCal translator
+
+```bash
+java -cp $CP pcal.trans -nocfg Spec.tla
+```
+
+- Rewrites the text between `\* BEGIN TRANSLATION` and `\* END TRANSLATION` and writes a `Spec.old` backup.
+- Without `-nocfg` it also **writes `Spec.cfg`, replacing yours**. `tlc.py --pcal` and `tlc_check.py` always pass `-nocfg`.
+- Fairness belongs in the algorithm (`fair process`, `--fair algorithm`, `L:+`), not in flags.
+- Never hand-edit the translation. Edit the algorithm and retranslate.
+
+## Config limits
+
+The `.cfg` can't hold expressions as invariants, negative numbers, or functions as constant
+values. Define an operator in the spec and name it in the cfg. Overrides use `Op <- OtherOp`.
+
+## Output strings `tlc_check.py` falls back on
+
+- `Model checking completed. No error has been found.`
+- `Invariant <Name> is violated.` / `... is violated by the initial state:`
+- `Deadlock reached.`
+- `Temporal property <Name> was violated.`
+- `Assumption <...> is false.`
+- `<n> states generated, <m> distinct states found, <k> states left on queue.`
+
+## Where the suite runner finds the jar
+
+`--jar`, then `TLA2TOOLS_JAR` or `TLA2TOOLS`, then `tla2tools.jar` next to the spec, then the
+tools dir that `setup_tla.py` installs to, then `~/.tlaplus/tla2tools.jar`.

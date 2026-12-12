@@ -1,0 +1,47 @@
+{
+  "spec": "MySpec.tla",
+  "purpose": {
+    "statement": "One or two sentences: what must always hold, and what must eventually happen.",
+    "properties": ["PurposeSafetyProperty", "PurposeLivenessProperty"]
+  },
+  "waivers": {},
+  "checks": [
+    {
+      "name": "main: safety + liveness, small model",
+      "kind": "main",
+      "cfg": "MySpec.cfg",
+      "expect": "pass",
+      "min_distinct_states": 50
+    },
+    {
+      "name": "main: safety, larger model",
+      "kind": "main",
+      "cfg": "MySpec.cfg",
+      "cfg_append": [],
+      "expect": "pass"
+    },
+    {
+      "name": "witness: <hard case in plain words>",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Procs = {p1, p2}\nINVARIANT W_HardCase\n",
+      "expect": "safety",
+      "expect_property": "W_HardCase"
+    },
+    {
+      "name": "mutant: <planted bug> breaks <purpose property>",
+      "kind": "mutant",
+      "cfg": "MySpec.cfg",
+      "mutate": [{"old": "exact text that occurs once", "new": "buggy text"}],
+      "expect": "safety",
+      "targets": "PurposeSafetyProperty"
+    },
+    {
+      "name": "mutant: remove fairness -> liveness fails",
+      "kind": "mutant",
+      "cfg": "MySpec.cfg",
+      "mutate": [{"old": "fair process", "new": "process"}],
+      "expect": "liveness",
+      "targets": "PurposeLivenessProperty"
+    }
+  ]
+}

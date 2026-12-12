@@ -1,0 +1,464 @@
+#!/usr/bin/env python3
+"""TLC check-suite runner for tlaplus-model (merged from tla-skill).
+
+Runs a suite of TLC checks in which some checks MUST fail (reachability
+witnesses, planted bugs) and audits the suite so a clean TLC run can't be
+mistaken for evidence when it isn't.
+
+Usage:
+  python tlc_check.py suite checks.json [--jar PATH] [--workers N] [--json OUT]
+  python tlc_check.py run Spec.tla [--cfg Spec.cfg] [--expect pass] [--jar PATH]
+
+Standard library only. Exit status 0 means every expectation held and the audit
+passed. 1 means it didn't. 2 means a usage or setup error.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tlc import find_java, tools_dir  # noqa: E402  (shared with tlc.py and setup_tla.py)
+
+TOOLS = tools_dir()
+JAVA = find_java(TOOLS) or "java"
+DOWNLOAD_HINT = (
+    "Run scripts/setup_tla.py (ask the user before downloading), or pass --jar or set TLA2TOOLS_JAR."
+)
+
+# Exit codes from tlc2/output/EC.java (ExitStatus)
+EXIT_CLASS = {
+    0: "pass",
+    10: "assumption",
+    11: "deadlock",
+    12: "safety",
+    13: "liveness",
+    14: "assert",
+    75: "eval_error",
+    76: "eval_error",
+    77: "eval_error",
+    150: "parse_error",
+    151: "config_error",
+}
+VIOLATIONS = {"assumption", "deadlock", "safety", "liveness", "assert"}
+EXPECT_VALUES = VIOLATIONS | {"pass", "violation"}
+
+CFG_KEYWORDS = {
+    "SPECIFICATION", "INIT", "NEXT", "INVARIANT", "INVARIANTS", "PROPERTY",
+    "PROPERTIES", "CONSTANT", "CONSTANTS", "CONSTRAINT", "CONSTRAINTS",
+    "ACTION_CONSTRAINT", "ACTION_CONSTRAINTS", "SYMMETRY", "VIEW", "ALIAS",
+    "CHECK_DEADLOCK", "POSTCONDITION",
+}
+
+
+# --------------------------------------------------------------------------- utils
+def die(msg: str) -> None:
+    print(msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def find_jar(explicit: str | None, spec_dir: Path) -> Path:
+    candidates = []
+    if explicit:
+        candidates.append(Path(explicit))
+    for var in ("TLA2TOOLS_JAR", "TLA2TOOLS"):
+        if os.environ.get(var):
+            candidates.append(Path(os.environ[var]))
+    candidates += [
+        spec_dir / "tla2tools.jar",
+        TOOLS / "tla2tools.jar",          # where setup_tla.py installs it
+        SKILL_DIR / "tla2tools.jar",
+        Path.home() / ".tlaplus" / "tla2tools.jar",
+    ]
+    for c in candidates:
+        if c.is_file():
+            return c.resolve()
+    die(f"error: tla2tools.jar not found (looked in: {', '.join(map(str, candidates))}).\n{DOWNLOAD_HINT}")
+
+
+def classpath(jar: Path) -> str:
+    """tla2tools.jar plus CommunityModules-deps.jar when it sits beside it or in the tools dir."""
+    parts = [str(jar)]
+    for deps in (jar.parent / "CommunityModules-deps.jar", TOOLS / "CommunityModules-deps.jar"):
+        if deps.is_file():
+            parts.append(str(deps))
+            break
+    return os.pathsep.join(parts)
+
+
+def has_pluscal(text: str) -> bool:
+    return re.search(r"--(fair\s+)?algorithm\b", text) is not None
+
+
+def strip_cfg_comments(text: str) -> str:
+    text = re.sub(r"\(\*.*?\*\)", " ", text, flags=re.S)
+    return re.sub(r"\\\*[^\n]*", " ", text)
+
+
+def parse_cfg(text: str) -> dict[str, list[str]]:
+    """Map each cfg keyword (normalized to singular) to the words after it."""
+    norm = {"INVARIANTS": "INVARIANT", "PROPERTIES": "PROPERTY", "CONSTANTS": "CONSTANT",
+            "CONSTRAINTS": "CONSTRAINT", "ACTION_CONSTRAINTS": "ACTION_CONSTRAINT"}
+    sections: dict[str, list[str]] = {}
+    current = None
+    for word in re.findall(r"[A-Za-z_][A-Za-z0-9_!]*|<-|=|\S", strip_cfg_comments(text)):
+        if word in CFG_KEYWORDS:
+            current = norm.get(word, word)
+            sections.setdefault(current, [])
+        elif current:
+            sections[current].append(word)
+    return sections
+
+
+def cfg_names(sections: dict[str, list[str]], key: str) -> list[str]:
+    return [w for w in sections.get(key, []) if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", w)]
+
+
+def run_cmd(cmd: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=timeout)
+        return p.returncode, p.stdout.decode("utf-8", errors="replace")
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"").decode("utf-8", errors="replace")
+        return -1, out + f"\n[tlc_check] TIMEOUT after {timeout}s\n"
+    except FileNotFoundError:
+        die("error: Java not found. Install a JDK 11+ or run scripts/setup_tla.py --with-jre.")
+
+
+def translate(jar: Path, spec: Path, java_opts: list[str]) -> tuple[bool, str]:
+    code, out = run_cmd([JAVA, *java_opts, "-cp", classpath(jar), "pcal.trans", "-nocfg", spec.name],
+                        spec.parent, 300)
+    ok = code == 0 and "error" not in out.lower().replace("errors: 0", "")
+    return ok, out
+
+
+def classify(code: int, out: str) -> str:
+    if code == -1:
+        return "timeout"
+    if code in EXIT_CLASS:
+        return EXIT_CLASS[code]
+    # Fallback on message text (older jars / unexpected codes)
+    if "Model checking completed. No error has been found." in out:
+        return "pass"
+    if "Deadlock reached." in out:
+        return "deadlock"
+    if re.search(r"Invariant \S+ is violated", out):
+        return "safety"
+    if re.search(r"Temporal propert(y|ies) .* violated", out):
+        return "liveness"
+    if re.search(r"Assumption .* is false", out):
+        return "assumption"
+    if "Parse Error" in out or "parse error" in out.lower():
+        return "parse_error"
+    return "error"
+
+
+def distinct_states(out: str) -> int | None:
+    m = re.findall(r"([\d,]+) distinct states found", out)
+    return int(m[-1].replace(",", "")) if m else None
+
+
+def violated_names(out: str) -> list[str]:
+    names = re.findall(r"Invariant (\S+) is violated", out)
+    names += re.findall(r"Temporal property (\S+) was violated", out)
+    for grp in re.findall(r"Temporal properties (.+?) were violated", out):
+        names += [n.strip() for n in re.split(r",|\band\b", grp) if n.strip()]
+    names += re.findall(r"Action property (\S+)", out)
+    return names
+
+
+def expectation_met(expect: str, result: str) -> bool:
+    if expect == "violation":
+        return result in VIOLATIONS
+    return expect == result
+
+
+# --------------------------------------------------------------------------- core
+class Check:
+    def __init__(self, d: dict, idx: int):
+        self.raw = d
+        self.name = d.get("name") or f"check-{idx}"
+        self.kind = d.get("kind", "main")
+        self.expect = d.get("expect", "pass")
+        if self.expect not in EXPECT_VALUES:
+            die(f"error: check '{self.name}': expect must be one of {sorted(EXPECT_VALUES)}")
+        self.cfg = d.get("cfg")
+        self.cfg_text = d.get("cfg_text")
+        self.cfg_append = d.get("cfg_append", [])
+        self.mutate = d.get("mutate", [])
+        self.targets = d.get("targets")
+        self.expect_property = d.get("expect_property")
+        self.min_states = d.get("min_distinct_states")
+        self.timeout = int(d.get("timeout", 900))
+        self.deadlock_reason = d.get("deadlock_off_reason")
+        self.extra_args = d.get("tlc_args", [])
+        if self.cfg is None and self.cfg_text is None:
+            die(f"error: check '{self.name}' needs 'cfg' or 'cfg_text'")
+        if "-deadlock" in self.extra_args:
+            die(f"error: check '{self.name}' passes -deadlock. Use CHECK_DEADLOCK FALSE "
+                     "in its cfg plus 'deadlock_off_reason' instead, so the choice is recorded.")
+
+
+def effective_cfg(check: Check, spec_dir: Path) -> str:
+    if check.cfg_text is not None:
+        text = check.cfg_text
+    else:
+        text = (spec_dir / check.cfg).read_text(encoding="utf-8")
+    if check.cfg_append:
+        text = text.rstrip("\n") + "\n" + "\n".join(check.cfg_append) + "\n"
+    return text
+
+
+def run_check(check: Check, spec: Path, jar: Path, workers: str, java_opts: list[str],
+              log_dir: Path) -> dict:
+    spec_dir = spec.parent
+    cfg_text = effective_cfg(check, spec_dir)
+    tmp_kwargs = {"ignore_cleanup_errors": True} if sys.version_info >= (3, 10) else {}
+    with tempfile.TemporaryDirectory(prefix="tlc_check_", **tmp_kwargs) as tmp:
+        work = Path(tmp)
+        for f in spec_dir.iterdir():
+            if f.is_file() and f.suffix in (".tla", ".cfg"):
+                shutil.copy2(f, work / f.name)
+        log = []
+        # mutations
+        for m in check.mutate:
+            target = work / m.get("file", spec.name)
+            text = target.read_text(encoding="utf-8")
+            n = text.count(m["old"])
+            if n != 1:
+                return {"name": check.name, "kind": check.kind, "expect": check.expect,
+                        "result": "setup_error", "ok": False,
+                        "note": f"mutation text occurs {n} times in {target.name} (must be exactly 1): {m['old']!r}"}
+            target.write_text(text.replace(m["old"], m["new"]), encoding="utf-8")
+        mutated_spec = work / spec.name
+        if check.mutate and has_pluscal(mutated_spec.read_text(encoding="utf-8")):
+            ok, out = translate(jar, mutated_spec, java_opts)
+            log.append(out)
+            if not ok:
+                return {"name": check.name, "kind": check.kind, "expect": check.expect,
+                        "result": "translate_error", "ok": False,
+                        "note": "PlusCal translation of the mutant failed", "log": out}
+        cfg_path = work / "_check.cfg"
+        cfg_path.write_text(cfg_text, encoding="utf-8")
+        cmd = [JAVA, "-XX:+UseParallelGC", *java_opts, "-cp", classpath(jar), "tlc2.TLC",
+               "-config", cfg_path.name, "-workers", workers, "-metadir", str(work / "_states"),
+               *check.extra_args, spec.stem]
+        code, out = run_cmd(cmd, work, check.timeout)
+        log.append(out)
+    full_log = "\n".join(log)
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", check.name)[:80]
+    log_path = log_dir / f"{safe}.log"
+    log_path.write_text(full_log, encoding="utf-8")
+
+    result = classify(code, out)
+    states = distinct_states(out)
+    names = violated_names(out)
+    ok = expectation_met(check.expect, result)
+    notes = []
+    if ok and check.expect_property and result == "safety" and check.expect_property not in names:
+        ok = False
+        notes.append(f"violated {names or 'unknown'}, expected {check.expect_property}")
+    if ok and check.min_states is not None and (states is None or states < check.min_states):
+        ok = False
+        notes.append(f"only {states} distinct states (< {check.min_states}): model too small to mean much")
+    if not ok and result in ("eval_error", "parse_error", "config_error", "error", "timeout"):
+        notes.append("TLC did not finish a real check: an error is never the expected failure")
+    if not ok and check.kind == "witness" and result == "pass":
+        notes.append("WITNESS NOT REACHED: the model never exercises this case")
+    if not ok and check.kind == "mutant" and result == "pass":
+        notes.append("MUTANT SURVIVED: the properties don't catch this planted bug")
+    return {"name": check.name, "kind": check.kind, "expect": check.expect, "result": result,
+            "exit_code": code, "ok": ok, "distinct_states": states, "violated": names,
+            "targets": check.targets, "cfg_text": cfg_text, "log_file": str(log_path),
+            "note": "; ".join(notes)}
+
+
+def audit(manifest: dict, checks: list[Check], results: list[dict]) -> list[str]:
+    """Suite-level rules. Each returns a problem unless waived."""
+    waivers = manifest.get("waivers", {})
+    problems = []
+
+    def need(key: str, cond: bool, msg: str):
+        if not cond:
+            if key in waivers:
+                return
+            problems.append(f"{msg} (waive with \"waivers\": {{\"{key}\": \"<reason>\"}})")
+
+    by_name = {r["name"]: r for r in results}
+    passing_main = [r for r in results if r["ok"] and r["expect"] == "pass"]
+
+    need("witness", any(c.kind == "witness" for c in checks),
+         "no reachability witness: nothing shows the model reaches its hard cases")
+    need("mutant", any(c.kind == "mutant" for c in checks),
+         "no planted-bug mutant: nothing shows the properties can catch a bug")
+    need("liveness", any(cfg_names(parse_cfg(r["cfg_text"]), "PROPERTY") for r in passing_main),
+         "no passing check includes a PROPERTY: liveness/termination is unchecked")
+    need("passing_main", bool(passing_main), "no check is expected to pass: nothing establishes the real claim")
+
+    purpose = manifest.get("purpose")
+    if not purpose or not purpose.get("statement"):
+        need("purpose", False, "no purpose statement: nothing records why the algorithm exists")
+    else:
+        for prop in purpose.get("properties", []):
+            covered = any(prop in cfg_names(parse_cfg(r["cfg_text"]), "INVARIANT")
+                          + cfg_names(parse_cfg(r["cfg_text"]), "PROPERTY") for r in passing_main)
+            need(f"purpose:{prop}", covered,
+                 f"purpose property {prop} isn't checked by any passing check")
+            targeted = any(c.kind == "mutant" and c.targets == prop and by_name[c.name]["ok"]
+                           for c in checks)
+            need(f"purpose_mutant:{prop}", targeted,
+                 f"no caught mutant targets purpose property {prop}")
+        need("purpose_properties", bool(purpose.get("properties")),
+             "purpose lists no properties")
+
+    for c, r in zip(checks, results):
+        s = parse_cfg(r.get("cfg_text", ""))
+        dl = [w.upper() for w in s.get("CHECK_DEADLOCK", [])]
+        if "FALSE" in dl and not c.deadlock_reason:
+            problems.append(f"'{c.name}': CHECK_DEADLOCK FALSE without 'deadlock_off_reason'")
+        if cfg_names(s, "PROPERTY") and (s.get("SYMMETRY") or s.get("CONSTRAINT")):
+            problems.append(f"'{c.name}': PROPERTY combined with SYMMETRY/CONSTRAINT: liveness "
+                            "results are unreliable. Use a separate liveness model")
+    return problems
+
+
+def print_report(spec: Path, results: list[dict], problems: list[str], waivers: dict,
+                 log_dir: Path) -> bool:
+    print(f"\n=== TLC check suite: {spec.name} ===")
+    w = max([len(r["name"]) for r in results] + [10])
+    for r in results:
+        mark = "OK  " if r["ok"] else "FAIL"
+        st = r.get("distinct_states")
+        st_s = f"{st} states" if st is not None else ""
+        print(f"[{mark}] {r['name']:<{w}}  kind={r['kind']:<8} expect={r['expect']:<9} "
+              f"got={r['result']:<12} {st_s}")
+        if r.get("violated"):
+            print(f"        violated: {', '.join(r['violated'])}")
+        if r.get("note"):
+            print(f"        -> {r['note']}")
+    if waivers:
+        print("\nWaivers (report these to the user):")
+        for k, v in waivers.items():
+            print(f"  - {k}: {v}")
+    if problems:
+        print("\nAudit problems:")
+        for p in problems:
+            print(f"  - {p}")
+    ok = all(r["ok"] for r in results) and not problems
+    print(f"\nLogs: {log_dir}")
+    print("SUITE PASSED: the expectations held. Report what was checked, at which sizes, and what was not."
+          if ok else "SUITE FAILED: don't report the spec as checked until this is resolved.")
+    return ok
+
+
+def make_log_dir(spec: Path, override: str | None) -> Path:
+    if override:
+        d = Path(override)
+    else:
+        stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        d = spec.parent / ".tlc-runs" / stamp
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def prepare(spec: Path, jar: Path, java_opts: list[str], no_translate: bool):
+    text = spec.read_text(encoding="utf-8")
+    if has_pluscal(text) and not no_translate:
+        ok, out = translate(jar, spec, java_opts)
+        if not ok:
+            print(out)
+            die("error: PlusCal translation failed (see output above)")
+        print(f"Translated PlusCal in {spec.name} (with -nocfg; a {spec.stem}.old backup was written).")
+
+
+def cmd_suite(a) -> int:
+    mpath = Path(a.manifest).resolve()
+    manifest = json.loads(mpath.read_text(encoding="utf-8"))
+    spec = (mpath.parent / manifest["spec"]).resolve()
+    if not spec.is_file():
+        die(f"error: spec not found: {spec}")
+    jar = find_jar(a.jar or manifest.get("jar"), spec.parent)
+    java_opts = a.java_opt or manifest.get("java_opts", [])
+    checks = [Check(d, i) for i, d in enumerate(manifest.get("checks", []), 1)]
+    if not checks:
+        die("error: manifest has no checks")
+    prepare(spec, jar, java_opts, a.no_translate)
+    log_dir = make_log_dir(spec, a.log_dir)
+    results = []
+    for c in checks:
+        print(f"... {c.name}", flush=True)
+        results.append(run_check(c, spec, jar, a.workers, java_opts, log_dir))
+    problems = audit(manifest, checks, results)
+    ok = print_report(spec, results, problems, manifest.get("waivers", {}), log_dir)
+    if a.json:
+        Path(a.json).write_text(json.dumps({"spec": str(spec), "ok": ok, "results": results,
+                                            "audit_problems": problems,
+                                            "waivers": manifest.get("waivers", {})}, indent=2),
+                                encoding="utf-8")
+    return 0 if ok else 1
+
+
+def cmd_run(a) -> int:
+    spec = Path(a.spec).resolve()
+    jar = find_jar(a.jar, spec.parent)
+    java_opts = a.java_opt or []
+    prepare(spec, jar, java_opts, a.no_translate)
+    cfg = a.cfg or f"{spec.stem}.cfg"
+    check = Check({"name": f"{spec.stem} ({Path(cfg).name})", "kind": "single", "cfg": cfg,
+                   "expect": a.expect, "timeout": a.timeout}, 1)
+    log_dir = make_log_dir(spec, a.log_dir)
+    r = run_check(check, spec, jar, a.workers, java_opts, log_dir)
+    s = parse_cfg(r["cfg_text"])
+    warn = []
+    if [w.upper() for w in s.get("CHECK_DEADLOCK", [])] == ["FALSE"]:
+        warn.append("deadlock checking is OFF in this cfg")
+    if not cfg_names(s, "PROPERTY"):
+        warn.append("no PROPERTY: liveness/termination not checked")
+    if set(cfg_names(s, "INVARIANT")) <= {"TypeOK", "TypeInvariant", "TypeOk"}:
+        warn.append("only type invariants: nothing about behavior is checked")
+    print_report(spec, [r], [], {}, log_dir)
+    for wmsg in warn:
+        print(f"warning: {wmsg}")
+    if r["ok"] and a.expect == "pass":
+        print("note: a single passing run is not evidence by itself. Add witnesses and mutants (suite mode).")
+    return 0 if r["ok"] else 1
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--jar", help="path to tla2tools.jar")
+    common.add_argument("--workers", default="auto", help="TLC worker threads (default auto)")
+    common.add_argument("--java-opt", action="append", help="extra JVM option, e.g. -Xmx4g (repeatable)")
+    common.add_argument("--no-translate", action="store_true", help="skip PlusCal translation of the main spec")
+    common.add_argument("--log-dir", help="where to write TLC logs (default <spec dir>/.tlc-runs/<time>)")
+
+    s = sub.add_parser("suite", parents=[common], help="run a JSON manifest of checks")
+    s.add_argument("manifest")
+    s.add_argument("--json", help="also write a JSON report here")
+    s.set_defaults(func=cmd_suite)
+
+    r = sub.add_parser("run", parents=[common], help="run one TLC check")
+    r.add_argument("spec")
+    r.add_argument("--cfg")
+    r.add_argument("--expect", default="pass", choices=sorted(EXPECT_VALUES))
+    r.add_argument("--timeout", type=int, default=900)
+    r.set_defaults(func=cmd_run)
+
+    a = p.parse_args()
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

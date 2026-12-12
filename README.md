@@ -72,8 +72,8 @@ formal/
 - **Bounds are always stated.** A passing check means "no counterexample within these
   bounds", never "correct".
 
-`scripts/verify_assets.py` re-checks every shipped model. All 27 checks passed on Linux
-with TLC v1.8.0 on Dec 12, 2026; a run from PowerShell is still to do. The upstream results and evaluation numbers are in
+`scripts/verify_assets.py` re-checks every shipped model and the check-suite example. All 28
+checks passed on Linux with TLC v1.8.0 on Dec 12, 2026; a run from PowerShell is still to do. The upstream results and evaluation numbers are in
 [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills).
 
 ## Build plan
@@ -82,7 +82,7 @@ Each step is done when it runs from PowerShell on Windows without WSL2.
 
 - [x] Fork, then remove `lean-model`, workflow 7, `.lore/`, `.quest/` and the Lean half of the asset check
 - [ ] Port `tlc.sh`, `setup_tla.sh`, `doctor.sh` and `verify-assets.sh` to Python (done; all 27 checks pass on Linux), and run the CacheAside example from PowerShell
-- [ ] Merge tla-skill into `tlaplus-model`, with `suite.toml` and its suite checks (property coverage, mutant adequacy, same bounds, cite check)
+- [ ] Merge tla-skill into `tlaplus-model`, with `suite.toml` and its suite checks (property coverage, mutant adequacy, same bounds, cite check). Merged: the purpose step, `tlc_check.py` (JSON manifest, which already enforces property coverage and mutant adequacy), the chapter rules and check recipes. Still to do: the TOML manifest, the same-bounds check and the cite check
 - [ ] `mutate.py` and `tlc_summarize.py`
 - [ ] `project-wiki` skill with `wiki_lint.py`
 - [ ] Rewrite workflow 3 as the six greenfield stages and run stages 1 to 4 on a lease example

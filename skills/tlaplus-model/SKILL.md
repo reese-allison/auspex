@@ -1,6 +1,6 @@
 ---
 name: tlaplus-model
-description: "TLA+/TLC model-checking skill. Use it whenever TLA+, PlusCal, Quint, Apalache, TLC, a .tla/.cfg file, or model-checker output appears. That includes a pasted TLC error, \"Invariant X is violated\", or a State 1/State 2… counterexample trace the user wants explained or triaged (real bug, model artifact, or too-strong property), even if it looks answerable by reading alone. Also use it to write, run, scale, or fix specs; debug slow or exploding TLC runs; check invariants, liveness, and fairness; replay production logs against a spec; or \"model\"/\"exhaustively check\" concurrent code, protocols, queues, caches, schedulers, leases, retries, and state machines for races, lost updates, double-spends, deadlocks, and ordering bugs, even for a design with no code yet. Not for runtime race detectors, Jepsen, Alloy, Lean or Coq proofs, or UI state-machine libraries. Pair with formal-verify for the full bug-hunt loop."
+description: "TLA+/TLC model-checking skill. Use it whenever TLA+, PlusCal, Quint, Apalache, TLC, a .tla/.cfg file, or model-checker output appears. That includes a pasted TLC error or State 1/State 2… counterexample the user wants explained or triaged, even if it looks answerable by reading alone. Also use it to write, run, scale, or fix specs; debug slow or exploding TLC runs; check invariants, liveness, and fairness; replay production logs against a spec; or \"model\"/\"exhaustively check\" concurrent code, protocols, queues, caches, schedulers, leases, retries, and state machines for races, lost updates, double-spends, deadlocks, and ordering bugs, even for a design with no code yet. Also for \"verify the design\" asks, and for checking whether a green TLC run proves anything. Not for runtime race detectors, Jepsen, Alloy, Lean or Coq proofs, or UI state-machine libraries. Pair with formal-verify for the full bug-hunt loop."
 ---
 
 # tlaplus-model
@@ -32,6 +32,11 @@ It exits with TLC's code: 0 ok, 11 deadlock, 12 invariant, 13 temporal/action pr
 
 ## The modeling loop
 
+0. **Write the purpose first.** Before any spec text, write one or two sentences: what must
+   this system always guarantee, and what must it eventually do? Name the operators that will
+   encode each part, for example `MoneyConserved` (safety) and `EveryRequestAnswered`
+   (liveness). `TypeOK` and "no error state" are not the purpose. If the requirement is
+   ambiguous, ask, or write down the reading you chose.
 1. **Start from a pattern.** `assets/patterns/` has seven small, runnable, checked specs.
    Each has a fix toggle and three configs (`MC.cfg` passes, `MC_bug.cfg` fails, and
    `MC_sanity.cfg` fails on purpose). Copy the closest one, then read `references/patterns.md`.
@@ -72,7 +77,8 @@ It exits with TLC's code: 0 ok, 11 deadlock, 12 invariant, 13 temporal/action pr
    - (b) the **bug toggle**: turn the fix off and confirm the target property fails;
    - (c) `-coverage 1` shows no action that is never enabled.
 
-   A spec that has never failed is not evidence.
+   A spec that has never failed is not evidence. For anything beyond a quick check, put
+   these in a check suite (next section) so the runner enforces them.
 6. **Add fairness honestly.** Liveness needs `WF_vars(A)` or `SF_vars(A)` on the actions the
    real system guarantees will eventually run (a scheduler runs ready work, a consumer keeps
    polling). Never put fairness on environment faults, and never add it only to make a
@@ -87,6 +93,47 @@ It exits with TLC's code: 0 ok, 11 deadlock, 12 invariant, 13 temporal/action pr
    - add a `CONSTRAINT` (and report it),
    - switch to `-simulate`,
    - use Apalache for bounded symbolic checks (`references/apalache-quint.md`).
+
+## The check suite
+
+A clean TLC run only says the properties you wrote held in the states this model reached.
+Most hollow passes come from one of four gaps, and the suite closes each one:
+
+| Gap | Looks like | Check that catches it |
+|---|---|---|
+| The pass is hollow | only `TypeOK`, or an implication whose left side never holds | mutants that must fail, and a witness for each left side |
+| The hard case never happens | one process, a queue that can't fill, `CHOOSE` where the environment picks | a witness invariant per hard case that must be violated |
+| A loop never ends | no `PROPERTY`, no fairness, deadlock checking turned off | a liveness property under stated fairness, and an unfair mutant that must fail it |
+| Nothing checks the purpose | types and "no crash" only | a purpose property that passes and that some mutant breaks |
+
+Put every check in one JSON manifest (main runs, witnesses, mutants, the unfair variant) and run:
+
+```bash
+$PY $S/tlc_check.py suite path/to/checks.json
+$PY $S/tlc_check.py run Spec.tla --cfg Spec.cfg --expect pass     # one check
+```
+
+Start from `assets/suite/checks.template.json`; `assets/suite/example/` is a complete worked
+suite. The runner translates PlusCal with `-nocfg`, applies each mutation in a temporary copy,
+and classifies results by exit code (an evaluation or parse error never counts as the
+expected failure). It **fails the suite** when a witness passes, a mutant survives, a
+`CHECK_DEADLOCK FALSE` has no written reason, a temporal property has no passing check, a
+purpose property is unchecked or untargeted by any mutant, or `SYMMETRY`/`CONSTRAINT` is mixed
+with a `PROPERTY`. A skip needs a waiver with a reason in the manifest, so it shows in the report.
+
+Witness and mutant recipes are in `references/check-recipes.md`. For the mistake each
+*Practical TLA+* chapter teaches you to avoid, see `references/chapter-rules.md`.
+
+Report in this shape, and never write "verified" or "proven correct":
+
+```
+Purpose: <the sentence from step 0>
+Checked: <properties> held in all <N> distinct states of the model <constants>.
+Fairness assumed: <what, and what it means for the real system>.
+Witnesses reached: <list>
+Mutants caught: <mutation -> which property, deadlock or liveness failure>
+Not covered: <bigger sizes, unwritten properties, waivers, abstractions, simulated runs>
+```
 
 ## Hard-won rules
 
@@ -113,6 +160,9 @@ It exits with TLC's code: 0 ok, 11 deadlock, 12 invariant, 13 temporal/action pr
 
 ## Reference files
 
+- `references/check-recipes.md` — copy-paste witnesses, mutants, fairness, termination, action properties, deadlock, symmetry and bounding.
+- `references/chapter-rules.md` — for each *Practical TLA+* chapter, the mistakes it teaches you to avoid and the check that enforces each.
+- `references/practical-tla-sources.md` — which public source backed each chapter rule.
 - `references/patterns.md` — the seven patterns: the bug each one finds, the fix, and how to adapt it.
 - `references/tlc-cli.md` — TLC/SANY/PlusCal flags, `.cfg` keywords, exit codes, performance.
 - `references/pitfalls.md` — vacuity, over- and under-modeling, liveness traps, agent reward hacking.

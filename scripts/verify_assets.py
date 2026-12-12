@@ -13,6 +13,7 @@ skills/tlaplus-model/scripts/setup_tla.py. Works on Windows, macOS and Linux.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SK = ROOT / "skills"
 TLC = SK / "tlaplus-model" / "scripts" / "tlc.py"
+SUITE = SK / "tlaplus-model" / "scripts" / "tlc_check.py"
+SUITE_EXAMPLE = SK / "tlaplus-model" / "assets" / "suite" / "example"
 PATTERNS = SK / "tlaplus-model" / "assets" / "patterns"
 SIMPLIFY = SK / "proof-simplify" / "assets" / "tla"
 
@@ -69,9 +72,25 @@ def main() -> int:
             else:
                 print(f"  FAIL  {mod:<22} {cfg:<14} exit {got} (want {want})")
                 failed += 1
+        # The check-suite example: witnesses and mutants must fail, the main runs must pass.
+        # It runs in a copy because the runner retranslates the PlusCal in place.
+        print("== Check suite example")
+        copy = Path(tmp) / "suite-example"
+        shutil.copytree(SUITE_EXAMPLE, copy)
+        got = subprocess.run(
+            [sys.executable, str(SUITE), "suite", str(copy / "checks.json")],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ).returncode
+        name = "Counter checks.json"
+        if got == 0:
+            print(f"  ok    {name:<37} exit {got}")
+        else:
+            print(f"  FAIL  {name:<37} exit {got} (want 0)")
+            failed += 1
+    total = len(CHECKS) + 1
     for f in SK.rglob("*_TTrace_*.tla"):
         f.unlink(missing_ok=True)
-    print(f"== {len(CHECKS)} checks, {'all passed' if not failed else f'{failed} FAILED'}")
+    print(f"== {total} checks, {'all passed' if not failed else f'{failed} FAILED'}")
     return 1 if failed else 0
 
 
