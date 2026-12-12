@@ -41,12 +41,13 @@ kept so the upstream references still line up.
 TLA+ needs Java 11+ and `tla2tools.jar`. Quint and Apalache are optional.
 
 ```bash
-skills/formal-verify/scripts/doctor.sh              # what's installed
-skills/tlaplus-model/scripts/setup_tla.sh --with-jre   # tla2tools + CommunityModules (+ portable JRE)
+python3 skills/formal-verify/scripts/doctor.py                # what's installed
+python3 skills/tlaplus-model/scripts/setup_tla.py --with-jre  # tla2tools + CommunityModules (+ portable JRE)
 ```
 
-Everything goes into `~/.cache/proof-skills`. These scripts are still bash; the Python
-ports for Windows are step 2 of the build plan.
+On Windows, use `python` in place of `python3`; the scripts are the same. Everything goes
+into `%LOCALAPPDATA%\auspex` on Windows and `~/.cache/auspex` elsewhere. Set
+`AUSPEX_TOOLS` to put it somewhere else.
 
 ## What a run leaves in your repo
 
@@ -71,7 +72,7 @@ formal/
 - **Bounds are always stated.** A passing check means "no counterexample within these
   bounds", never "correct".
 
-`scripts/verify-assets.sh` re-checks every shipped model. It has not yet been re-run
+`scripts/verify_assets.py` re-checks every shipped model. It has not yet been re-run
 since the fork; the upstream results and evaluation numbers are in
 [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills).
 
@@ -79,8 +80,8 @@ since the fork; the upstream results and evaluation numbers are in
 
 Each step is done when it runs from PowerShell on Windows without WSL2.
 
-- [x] Fork, then remove `lean-model`, workflow 7, `.lore/`, `.quest/` and the Lean half of `verify-assets.sh`
-- [ ] Port `tlc.sh`, `setup_tla.sh`, `doctor.sh` and `verify-assets.sh` to Python, and run the CacheAside example from PowerShell
+- [x] Fork, then remove `lean-model`, workflow 7, `.lore/`, `.quest/` and the Lean half of the asset check
+- [ ] Port `tlc.sh`, `setup_tla.sh`, `doctor.sh` and `verify-assets.sh` to Python (ported; not yet run against TLC), and run the CacheAside example from PowerShell
 - [ ] Merge tla-skill into `tlaplus-model`, with `suite.toml` and its suite checks (property coverage, mutant adequacy, same bounds, cite check)
 - [ ] `mutate.py` and `tlc_summarize.py`
 - [ ] `project-wiki` skill with `wiki_lint.py`
@@ -98,14 +99,14 @@ skills/tlaplus-model/                TLA+ skill: scripts/, assets/patterns/, ref
 skills/proof-simplify/               simplification skill: assets/tla/, references/
 .claude/skills/*                     symlinks to the plugin skills (local development)
 evals/                               eval cases, prompts and five buggy fixtures
-scripts/verify-assets.sh             re-check every shipped model
+scripts/verify_assets.py             re-check every shipped model
 docs/                                upstream design record; see docs/adr/0007 for the fork
 ```
 
 ## Development
 
 ```bash
-scripts/verify-assets.sh                       # all models behave as documented
+python3 scripts/verify_assets.py               # all models behave as documented
 claude plugin validate .                       # manifest check
 python3 evals/triggers/make_trigger_sets.py    # regenerate trigger sets
 python3 evals/make_cases.py                    # regenerate eval cases

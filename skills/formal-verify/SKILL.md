@@ -134,8 +134,8 @@ parent session can publish it.
 
 ## Toolchains
 
-Run `scripts/doctor.sh` to see what is installed. The tool skills carry install scripts:
-`tlaplus-model/scripts/setup_tla.sh` (Java 11+, tla2tools.jar, community modules). Ask before installing anything
+Run `python3 scripts/doctor.py` (`python` on Windows) to see what is installed. The tool skills carry install scripts:
+`tlaplus-model/scripts/setup_tla.py` (Java 11+, tla2tools.jar, community modules). Ask before installing anything
 system-wide; the scripts default to a project-local or user-cache location.
 
 ## Reference files

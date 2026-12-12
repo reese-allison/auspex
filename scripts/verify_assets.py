@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Re-verify every model shipped in the plugin.
+
+Each TLA+ pattern must pass with the fix on and fail with the expected exit code with the
+fix off or in sanity mode; the trace validation harness must accept the good log and
+reject the drifted one; the proof-simplify refinement must hold.
+
+  python scripts/verify_assets.py
+
+Needs Java 11+ (or a portable JRE from setup_tla.py --with-jre) and tla2tools.jar via
+skills/tlaplus-model/scripts/setup_tla.py. Works on Windows, macOS and Linux.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SK = ROOT / "skills"
+TLC = SK / "tlaplus-model" / "scripts" / "tlc.py"
+PATTERNS = SK / "tlaplus-model" / "assets" / "patterns"
+SIMPLIFY = SK / "proof-simplify" / "assets" / "tla"
+
+# (directory, module, config, expected exit code, extra environment)
+CHECKS: list[tuple[str, Path, str, str, int, dict[str, str]]] = []
+
+
+def add(group: str, d: Path, mod: str, cfg: str, want: int, env: dict[str, str] | None = None):
+    CHECKS.append((group, d, mod, cfg, want, env or {}))
+
+
+for m in ("LostUpdate", "CacheAside", "IdempotentRetry", "JobLease", "DagScheduler"):
+    add("TLA+ patterns", PATTERNS / m, m, "MC", 0)
+    add("TLA+ patterns", PATTERNS / m, m, "MC_bug", 12)
+    add("TLA+ patterns", PATTERNS / m, m, "MC_sanity", 12)
+for m in ("BatchPipeline", "OrderStateMachine"):  # bug is liveness / action property
+    add("TLA+ patterns", PATTERNS / m, m, "MC", 0)
+    add("TLA+ patterns", PATTERNS / m, m, "MC_bug", 13)
+    add("TLA+ patterns", PATTERNS / m, m, "MC_sanity", 12)
+add("Trace validation", PATTERNS / "CacheAside", "TraceCacheAside", "Trace", 0,
+    {"TRACE": "trace-ok.ndjson"})
+add("Trace validation", PATTERNS / "CacheAside", "TraceCacheAside", "Trace", 10,
+    {"TRACE": "trace-drift.ndjson"})
+add("proof-simplify refinement", SIMPLIFY, "CancelOrder", "MC_current", 0)
+add("proof-simplify refinement", SIMPLIFY, "CancelOrder", "MC_cas_only", 0)
+add("proof-simplify refinement", SIMPLIFY, "CancelOrder", "MC_lock_only", 13)
+add("proof-simplify refinement", SIMPLIFY, "CancelOrderSimple", "MC_refines", 0)
+
+
+def main() -> int:
+    failed = 0
+    group = None
+    with tempfile.TemporaryDirectory(prefix="auspex-verify-") as tmp:
+        for i, (g, d, mod, cfg, want, env) in enumerate(CHECKS):
+            if g != group:
+                print(f"== {g}")
+                group = g
+            out = Path(tmp) / f"{i:02d}-{mod}-{cfg}"
+            got = subprocess.run(
+                [sys.executable, str(TLC), f"{mod}.tla", "--config", f"{cfg}.cfg", "--out", str(out)],
+                cwd=d, env={**os.environ, **env},
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            ).returncode
+            if got == want:
+                print(f"  ok    {mod:<22} {cfg:<14} exit {got}")
+            else:
+                print(f"  FAIL  {mod:<22} {cfg:<14} exit {got} (want {want})")
+                failed += 1
+    for f in SK.rglob("*_TTrace_*.tla"):
+        f.unlink(missing_ok=True)
+    print(f"== {len(CHECKS)} checks, {'all passed' if not failed else f'{failed} FAILED'}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

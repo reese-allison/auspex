@@ -17,13 +17,15 @@ correspondence map, reproduction, fix, and report. This skill covers the modelin
 
 ```bash
 S=${CLAUDE_SKILL_DIR}/scripts
-$S/setup_tla.sh --with-jre        # tla2tools.jar + CommunityModules (+ portable JRE if no Java)
-$S/tlc.sh Spec.tla --sany-only    # parse/level-check: the fast inner loop
-$S/tlc.sh Spec.tla --config MC.cfg        # model check; writes .tlc-out/MC/{tlc.log,cex.json,trace.md}
-$S/tlc.sh Spec.tla --config MC.cfg -- -simulate num=200000 -depth 60   # random walks for big models
+PY=python3                              # `python` on Windows
+$PY $S/setup_tla.py --with-jre          # tla2tools.jar + CommunityModules (+ portable JRE if no Java)
+$PY $S/tlc.py Spec.tla --sany-only      # parse/level-check: the fast inner loop
+$PY $S/tlc.py Spec.tla --config MC.cfg  # model check; writes .tlc-out/MC/{tlc.log,cex.json,trace.md}
+$PY $S/tlc.py Spec.tla --config MC.cfg -- -simulate num=200000 -depth 60   # random walks for big models
 ```
 
-`tlc.sh` runs SANY, then TLC with `-workers auto`, and saves the JSON counterexample. It also
+The scripts are plain Python 3.9+ with no packages, so they run the same in PowerShell,
+macOS and Linux. `tlc.py` runs SANY, then TLC with `-workers auto`, and saves the JSON counterexample. It also
 prints a step table (action, code pointer, changed variables) produced by `parse_tlc_trace.py`.
 It exits with TLC's code: 0 ok, 11 deadlock, 12 invariant, 13 temporal/action property,
 10 ASSUME/POSTCONDITION false, 150 parse error. Full CLI notes: `references/tlc-cli.md`.

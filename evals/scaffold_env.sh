@@ -15,8 +15,8 @@ under_home() { case "$1" in "$REAL_HOME"/*) return 0 ;; *) return 1 ;; esac; }
 real() { HOME="$REAL_HOME" "$@" 2>/dev/null || true; }  # resolve with your real env (pyenv, nvm)
 
 PATHS=()
-# TLA+ tools and portable JRE (setup_tla.sh).
-[ -d "$REAL_HOME/.cache/proof-skills" ] && clone "$REAL_HOME/.cache/proof-skills" "$HOME/.cache/proof-skills"
+# TLA+ tools and portable JRE (setup_tla.py).
+[ -d "$REAL_HOME/.cache/auspex" ] && clone "$REAL_HOME/.cache/auspex" "$HOME/.cache/auspex"
 # Python: the interpreter prefix (keeps its site-packages, e.g. pytest).
 py_prefix="$(real python3 -c 'import sys; print(sys.prefix)')"
 EXTRA=""
@@ -43,5 +43,5 @@ fi
 
 line="${EXTRA}export PATH=\"$(IFS=:; echo "${PATHS[*]:-}")\${PATH:+:\$PATH}\"; export ELAN_HOME=\"\$HOME/.elan\""
 for f in .zshenv .zshrc .bashrc .bash_profile .profile; do echo "$line" >> "$HOME/$f"; done
-[ -e "$HOME/.cache/proof-skills/tla2tools.jar" ] || {
-  echo "missing TLA+ tools: run skills/tlaplus-model/scripts/setup_tla.sh --with-jre first" >&2; exit 1; }
+[ -e "$HOME/.cache/auspex/tla2tools.jar" ] || {
+  echo "missing TLA+ tools: run python3 skills/tlaplus-model/scripts/setup_tla.py --with-jre first" >&2; exit 1; }

@@ -15,8 +15,15 @@ unmodified concurrent code by solving for an event order.
 
 ```bash
 cd assets/patterns/CacheAside
-TRACE=trace-ok.ndjson    ../../../scripts/tlc.sh TraceCacheAside.tla --config Trace.cfg  # exit 0: accepted
-TRACE=trace-drift.ndjson ../../../scripts/tlc.sh TraceCacheAside.tla --config Trace.cfg  # exit 10: rejected
+TRACE=trace-ok.ndjson    python3 ../../../scripts/tlc.py TraceCacheAside.tla --config Trace.cfg  # exit 0: accepted
+TRACE=trace-drift.ndjson python3 ../../../scripts/tlc.py TraceCacheAside.tla --config Trace.cfg  # exit 10: rejected
+```
+
+In PowerShell, set the variable first:
+
+```powershell
+$env:TRACE = "trace-ok.ndjson";    python ..\..\..\scripts\tlc.py TraceCacheAside.tla --config Trace.cfg
+$env:TRACE = "trace-drift.ndjson"; python ..\..\..\scripts\tlc.py TraceCacheAside.tla --config Trace.cfg
 ```
 
 `trace-drift.ndjson` logs a fill of value 1 after a miss that read 0. The spec says a fill
@@ -45,8 +52,8 @@ no longer matches the code. Both matter.
 5. **Run it in CI** on logs from integration tests and chaos tests. A rejected trace is a
    finding: reproduce it, then decide whether it is a code bug or spec drift.
 
-Classpath: `Json` and `IOUtils` come from `CommunityModules-deps.jar`. `setup_tla.sh`
-installs it and `tlc.sh` adds it automatically.
+Classpath: `Json` and `IOUtils` come from `CommunityModules-deps.jar`. `setup_tla.py`
+installs it and `tlc.py` adds it automatically.
 
 ## Model-based testing (the reverse direction)
 

@@ -98,9 +98,9 @@ missing, run `formal-verify` (W1) first:
 
 Run them:
 ```bash
-T=${CLAUDE_SKILL_DIR}/../tlaplus-model/scripts/tlc.sh
-for c in MC_current MC_cas_only MC_lock_only; do $T ${CLAUDE_SKILL_DIR}/assets/tla/CancelOrder.tla --config $c.cfg; done
-$T ${CLAUDE_SKILL_DIR}/assets/tla/CancelOrderSimple.tla --config MC_refines.cfg
+T=${CLAUDE_SKILL_DIR}/../tlaplus-model/scripts/tlc.py   # run with python3 (python on Windows)
+for c in MC_current MC_cas_only MC_lock_only; do python3 $T ${CLAUDE_SKILL_DIR}/assets/tla/CancelOrder.tla --config $c.cfg; done
+python3 $T ${CLAUDE_SKILL_DIR}/assets/tla/CancelOrderSimple.tla --config MC_refines.cfg
 ```
 
 ## What not to do
