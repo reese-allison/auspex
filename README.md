@@ -72,23 +72,30 @@ formal/
 - **Bounds are always stated.** A passing check means "no counterexample within these
   bounds", never "correct".
 
-`scripts/verify_assets.py` re-checks every shipped model and the check-suite example. All 28
+`scripts/verify_assets.py` re-checks every shipped model, the check-suite example, `mutate.py` and `tlc_summarize.py`. All 30
 checks passed on Linux with TLC v1.8.0 on Dec 12, 2026; a run from PowerShell is still to do. The upstream results and evaluation numbers are in
 [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills).
 
 ## Build plan
 
+Auspex is the greenfield spec tool, one of four separate tools. The wiki tool, the
+brownfield tool (Specula as it is, for now) and a tool that combines all three are built
+apart from it, so Auspex only shares plain files with them: a wiki folder of `<ID>.md`
+pages that the cite check reads, and `formal/<concern>/` folders with a `checks.json`.
+
 Each step is done when it runs from PowerShell on Windows without WSL2.
 
 - [x] Fork, then remove `lean-model`, workflow 7, `.lore/`, `.quest/` and the Lean half of the asset check
-- [ ] Port `tlc.sh`, `setup_tla.sh`, `doctor.sh` and `verify-assets.sh` to Python (done; all 27 checks pass on Linux), and run the CacheAside example from PowerShell
-- [x] Merge tla-skill into `tlaplus-model`, with a JSON check manifest and its suite checks: property coverage, mutant adequacy, same bounds and the cite check. The cite check finds `@cite` IDs and checks each has a wiki page; `wiki_lint.py` (step 5) will check the pages themselves.
+- [x] Port `tlc.sh`, `setup_tla.sh`, `doctor.sh` and `verify-assets.sh` to Python
+- [x] Merge tla-skill into `tlaplus-model`, with a JSON check manifest and its suite checks: property coverage, mutant adequacy, same bounds and the cite check. The cite check finds `@cite` IDs and checks each has a page in the wiki folder the manifest names; the wiki tool checks the pages themselves.
 - [x] `mutate.py` (guard, assign, compare and fairness mutants, with a report of which property caught which) and `tlc_summarize.py` (result and first counterexample as a short changed-values table)
-- [ ] `project-wiki` skill with `wiki_lint.py`
-- [ ] Rewrite workflow 3 as the six greenfield stages and run stages 1 to 4 on a lease example
+- [ ] Run `scripts/verify_assets.py` from PowerShell on Windows
+- [ ] Rewrite workflow 3 as the greenfield spec stages and run stages 1 to 4 on a lease example
 - [ ] Handoff, a Python trace helper and `trace_check.py`, reusing the CacheAside trace harness and `correspondence_check.py`
-- [ ] `specula_import.py`
 - [ ] One greenfield eval case in `evals/`
+
+Moved out of Auspex: the `project-wiki` skill and `wiki_lint.py` go to the wiki tool, and
+`specula_import.py` goes to the combining tool.
 
 ## Repository layout
 
