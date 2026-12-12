@@ -15,9 +15,8 @@ under_home() { case "$1" in "$REAL_HOME"/*) return 0 ;; *) return 1 ;; esac; }
 real() { HOME="$REAL_HOME" "$@" 2>/dev/null || true; }  # resolve with your real env (pyenv, nvm)
 
 PATHS=()
-# TLA+ tools and portable JRE (setup_tla.sh), and elan with its Lean toolchains.
+# TLA+ tools and portable JRE (setup_tla.sh).
 [ -d "$REAL_HOME/.cache/proof-skills" ] && clone "$REAL_HOME/.cache/proof-skills" "$HOME/.cache/proof-skills"
-[ -d "$REAL_HOME/.elan" ] && clone "$REAL_HOME/.elan" "$HOME/.elan" && PATHS+=("$HOME/.elan/bin")
 # Python: the interpreter prefix (keeps its site-packages, e.g. pytest).
 py_prefix="$(real python3 -c 'import sys; print(sys.prefix)')"
 EXTRA=""

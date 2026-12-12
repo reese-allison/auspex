@@ -1,6 +1,6 @@
 ---
 name: proof-simplify
-description: Use verified TLA+ specs and Lean proofs to simplify real code safely — delete defensive checks the invariants make dead, remove locks/transactions/retries that do no work, collapse redundant states and flags, replace complex implementations with simpler ones proven equivalent, and encode invariants in types — re-verifying every change (re-check, refinement, reachable-state equivalence) before touching code. Use this skill whenever the user asks to simplify, clean up, de-risk a refactor, or reduce complexity in code that has (or could get) a formal model; asks "do we still need this lock / check / retry / state"; wants to turn proofs into code improvements; or finishes a formal-verify bug hunt and wants the payoff. If no verified model exists yet, it starts one via formal-verify first.
+description: Use verified TLA+ specs to simplify real code safely — delete defensive checks the invariants make dead, remove locks/transactions/retries that do no work, collapse redundant states and flags, replace complex implementations with simpler ones proven equivalent, and encode invariants in types — re-verifying every change (re-check, guard implication, refinement) before touching code. Use this skill whenever the user asks to simplify, clean up, de-risk a refactor, or reduce complexity in code that has (or could get) a formal model; asks "do we still need this lock / check / retry / state"; wants to turn proofs into code improvements; or finishes a formal-verify bug hunt and wants the payoff. If no verified model exists yet, it starts one via formal-verify first.
 ---
 
 # proof-simplify
@@ -21,8 +21,8 @@ in proof vocabulary.
 
 You need all four of these; without them there is nothing to justify a deletion. If any is
 missing, run `formal-verify` (W1) first:
-- a model that passes (TLA+ at stated bounds, or Lean with `check_trust.sh` clean);
-- frozen properties (`Properties.tla` / `Properties.lean`);
+- a model that passes (TLA+ at stated bounds);
+- frozen properties (`Properties.tla`);
 - the model's sanity checks passed (must-fail invariants fail, bug toggles fail);
 - `CORRESPONDENCE.md`, including its **Assumptions** list.
 
@@ -45,15 +45,13 @@ missing, run `formal-verify` (W1) first:
    strongest (`references/equivalence.md`):
    - **Re-check.** Apply the simplification to the model, then re-run *every* frozen property,
      the sanity checks, and the bug toggles, at the same or larger bounds.
-   - **Guard implication.** In Lean, prove the guard follows from the invariant in every
-     reachable state. In TLA+, check `Enabled_A_without_G => G` as an invariant.
+   - **Guard implication.** Check `Enabled_A_without_G => G` as an invariant.
    - **Refinement.** Show the simplified spec implements the current one: TLA+
-     `INSTANCE … WITH` checked as a PROPERTY, or a Lean simulation theorem. All safety
+     `INSTANCE … WITH` checked as a PROPERTY. All safety
      properties then transfer automatically. Liveness must be re-checked.
-   - **Reachable-state equivalence** (Lean `reach_iff`). The two versions reach exactly the
-     same states. This is the strongest form.
-   - **Function equality** (Lean `theorem simple_eq : ∀ x, simple x = current x`). Use it for
-     replacing an algorithm.
+   - **Function equality.** For replacing an algorithm, compare the simple and current
+     versions with a property-based test, or model both in TLA+ and check they agree at the
+     stated bounds. Say in the report that this is bounded, not a proof.
 3. **Audit assumptions.** For each candidate, list which Assumptions from CORRESPONDENCE.md
    the proof relies on, then decide:
    - **Remove** when every assumption is enforced by code or infrastructure you control
@@ -97,12 +95,6 @@ missing, run `formal-verify` (W1) first:
     refinement check has teeth.
 
   Decision: remove the lock, keep the CAS, and write the model's finding into the code comment.
-- **Lean: a defensive guard the invariant makes dead.**
-  `lean-model/assets/lean-patterns/ProofPatterns/RedundantGuard.lean`:
-  - `guard_implied`: the `k ∉ applied` re-check follows from the idempotency invariant.
-  - `reach_iff`: with or without it, exactly the same states are reachable.
-
-  Decision: delete it, citing `applied_nodup`.
 
 Run them:
 ```bash
@@ -116,7 +108,7 @@ $T ${CLAUDE_SKILL_DIR}/assets/tla/CancelOrderSimple.tla --config MC_refines.cfg
 - Don't simplify on the strength of a model that never failed. Sanity checks come first.
 - Don't carry a property from a bounded check into an unbounded claim. "Holds for 2 workers"
   does not justify deleting a lock that matters at 3. Either argue that the bound covers
-  it (symmetry, or the property is per-pair), prove it in Lean, or re-check at larger bounds.
+  it (symmetry, or the property is per-pair), or re-check at larger bounds.
 - Don't merge several simplifications into one unverified leap. Re-verify after each one.
   Two individually safe deletions can be jointly unsafe.
 - Don't delete observability (logs, metrics) because a state is "unreachable". Consider
@@ -126,5 +118,5 @@ $T ${CLAUDE_SKILL_DIR}/assets/tla/CancelOrderSimple.tla --config MC_refines.cfg
 
 ## Reference files
 
-- `references/catalog.md` — the eight candidate kinds: how to spot them, how to justify them in TLA+ and Lean, and the typical code change.
+- `references/catalog.md` — the eight candidate kinds: how to spot them, how to justify them in TLA+, and the typical code change.
 - `references/equivalence.md` — re-check, guard implication, refinement mappings, reachable-state equivalence, and function equality, with verified templates.

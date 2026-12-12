@@ -372,8 +372,9 @@ VARIABLES owner, attempt, status
 
 TRANSITIONS = {("pending", "queued"), ("queued", "pending"), ("pending", "paid"), ("queued", "paid")}
 ''',
-    "formal/orders/Orders.lean": '''-- Proven: pending and queued have identical outgoing transitions and invariants.
-theorem pending_queued_bisim : True := trivial
+    "formal/orders/Orders.tla": '''---- MODULE Orders ----
+\\* Checked: pending and queued have identical outgoing transitions and invariants.
+====
 ''',
     "jobs/claim.py": '''def complete(job, result):
     if job.status == "CLAIMED" and job.claimed_by is None:
@@ -407,8 +408,10 @@ theorem pending_queued_bisim : True := trivial
         db.run(m.sql)
         db.record(m.version)
 ''',
-    "formal/migrations/Properties.lean": '''-- Proven: apply_migration is only called with versions not yet in `applied`.
-theorem called_only_when_unapplied : True := trivial
+    "formal/migrations/Properties.tla": '''---- MODULE Properties ----
+\\* Checked: apply_migration is only called with versions not yet in `applied`.
+CalledOnlyWhenUnapplied == TRUE
+====
 ''',
     "api/handlers.go": '''func GetUser(w http.ResponseWriter, r *http.Request) {
 	u, err := store.User(r.Context(), chi.URLParam(r, "id"))

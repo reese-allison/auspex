@@ -7,4 +7,5 @@
 - [Core Lean without Mathlib and user-cache toolchains](0004-core-lean-without-mathlib-and-user-cache-toolchains.md)
 - [Distribute as a Claude Code plugin marketplace](0005-distribute-as-a-claude-code-plugin-marketplace.md)
 - [Distribute through the opum marketplace](0006-distribute-through-the-opum-marketplace.md)
+- [Fork as Auspex, without Lean](0007-fork-as-auspex-without-lean.md)
 <!-- lore:index:end -->

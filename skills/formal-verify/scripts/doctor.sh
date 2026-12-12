@@ -22,13 +22,6 @@ else miss CommunityModules "optional; run tlaplus-model/scripts/setup_tla.sh"; f
 command -v apalache-mc >/dev/null 2>&1 && ok apalache-mc "$(command -v apalache-mc)" || miss apalache-mc "optional (symbolic/bounded checks)"
 command -v quint >/dev/null 2>&1 && ok quint "$(quint --version 2>/dev/null)" || miss quint "optional: npm i -g @informalsystems/quint"
 
-echo "Lean 4"
-if command -v elan >/dev/null 2>&1 || [ -x "$HOME/.elan/bin/elan" ]; then
-  E=$(command -v elan || echo "$HOME/.elan/bin/elan"); ok elan "$("$E" --version 2>/dev/null)"
-else miss elan "run lean-model/scripts/setup_lean.sh"; fi
-if command -v lake >/dev/null 2>&1 || [ -x "$HOME/.elan/bin/lake" ]; then ok lake "found"
-else miss lake "installed with elan"; fi
-
 echo "Other"
 command -v python3 >/dev/null 2>&1 && ok python3 "$(python3 --version 2>&1)" || miss python3 "needed by helper scripts"
 command -v git >/dev/null 2>&1 && ok git "$(git --version)" || miss git ""

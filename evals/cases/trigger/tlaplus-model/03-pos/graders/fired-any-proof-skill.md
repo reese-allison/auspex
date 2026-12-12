@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Skill
-input_match: '"skill"\s*:\s*"(?:[\w-]+:)?(?:formal-verify|tlaplus-model|lean-model|proof-simplify)"'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?(?:formal-verify|tlaplus-model|proof-simplify)"'
 weight: 1
 ---
 

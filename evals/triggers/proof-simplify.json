@@ -12,7 +12,7 @@
     "should_trigger": true
   },
   {
-    "query": "our Lean proof shows the `pending` and `queued` states behave identically \u2014 can we merge them in the OrderStatus enum and delete the transitions between them?",
+    "query": "our TLA+ model shows the `pending` and `queued` states behave identically \u2014 can we merge them in the OrderStatus enum and delete the transitions between them?",
     "should_trigger": true
   },
   {
@@ -28,7 +28,7 @@
     "should_trigger": true
   },
   {
-    "query": "is the `if already_applied: return` guard in apply_migration() dead code given the proven invariant in formal/migrations/Properties.lean?",
+    "query": "is the `if already_applied: return` guard in apply_migration() dead code given the proven invariant in formal/migrations/Properties.tla?",
     "should_trigger": true
   },
   {

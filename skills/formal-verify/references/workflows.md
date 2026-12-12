@@ -1,4 +1,4 @@
-# Workflows W1–W8
+# Workflows W1–W8 (no W7)
 
 Each workflow lists: when to use it, entry criteria, steps, exit criteria, and hand-offs.
 W1 is the backbone; the others reuse its steps by number (W1.1 … W1.8, see SKILL.md).
@@ -10,7 +10,6 @@ W1 is the backbone; the others reuse its steps by number (W1.1 … W1.8, see SKI
 - W4 Proof-guided simplification
 - W5 Regression guard (CI)
 - W6 Drift check
-- W7 Escalate TLA+ → Lean
 - W8 Explain a trace
 - Chaining workflows
 
@@ -101,8 +100,7 @@ nothing to justify a deletion.
    under ~2 minutes) and a nightly/deep config.
 2. Add every confirmed bug's trace as a regression. In TLA+: the fixed spec must pass. Also
    keep a "bug mode" config (constant `BugFixEnabled = FALSE`) that must *fail*. This proves
-   the check still has teeth. In Lean: keep the theorem, and keep a `#guard`/`decide` test for
-   the concrete bad input.
+   the check still has teeth.
 3. Add the code-level reproduction tests to the normal test suite.
 4. Add the CI job (`references/ci-and-drift.md` has GitHub Actions templates).
 5. Add a CODEOWNERS or PR-template nudge: changes to files in CORRESPONDENCE.md require
@@ -127,30 +125,9 @@ nothing to justify a deletion.
 
 ---
 
-## W7 Escalate TLA+ → Lean
-
-**Use when** TLC passed at small bounds and the user needs the property for all sizes, or
-the core of the protocol is an algorithm whose correctness TLC can only sample.
-
-1. Keep the TLA+ spec as the interleaving model. Identify the property that needs to be
-   unbounded (for example, "the dispatcher never starts a task before its predecessors" for
-   any DAG).
-2. In `lean-model`, encode the same state and step relation, and state the invariant.
-   Prove it by induction over steps. First use `decide` on small instances to check the
-   invariant is true before trying to prove it.
-3. When the proof gets stuck, the missing lemma often shows a real edge case. Bring it
-   back to TLA+ as a new invariant and check it there quickly.
-4. Report both: TLC results (bounded, all interleavings) and Lean theorems (unbounded,
-   trust base printed with `#print axioms`).
-
-The reverse direction also works: a Lean-verified algorithm that is then used
-concurrently goes to TLA+ with the algorithm as one atomic action.
-
----
-
 ## W8 Explain a trace
 
-**Use when** the user pastes TLC/Apalache/Quint output or a Lean counterexample and wants
+**Use when** the user pastes TLC/Apalache/Quint output and wants
 to understand it.
 
 1. Parse it (`tlaplus-model/scripts/parse_tlc_trace.py` for TLC text or JSON output).
@@ -173,6 +150,5 @@ Typical chains:
 - **W1 → W4 → W5**: find and fix bugs, simplify using what was proven, lock it in CI.
 - **W3 → implement → W6 → W5**: verify the design, build it, confirm code matches the spec, guard it.
 - **W2 → W1**: a PR review that finds a pre-existing bug becomes a full hunt on that concern.
-- **W1 (TLA+) → W7 (Lean) → W4**: bounded check, unbounded proof, then simplify with confidence.
 
 At the end of any workflow, name the next useful workflow in one line and let the user choose.

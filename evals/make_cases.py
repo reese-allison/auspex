@@ -21,7 +21,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "triggers"))
 from make_trigger_sets import SETS  # noqa: E402
 
-SKILLS = ["formal-verify", "tlaplus-model", "lean-model", "proof-simplify"]
+SKILLS = ["formal-verify", "tlaplus-model", "proof-simplify"]
 BUGHUNT_SKILL = {"orders-simplify-belt-and-braces": "proof-simplify"}  # others: formal-verify
 
 

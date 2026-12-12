@@ -10,7 +10,6 @@ A spec that runs only once rots. Two mechanisms keep it alive:
 |---|---|---|---|
 | fast | every PR touching mapped files | < 2 min | smallest bounds that still catch every past bug; all safety invariants; bug-mode configs that must fail |
 | deep | nightly | < 60 min | larger bounds, liveness configs, simulation with `-depth 100` |
-| proof | every PR touching `lean/` | `lake build` time | all theorems, zero `sorry`, axiom audit |
 
 ## GitHub Actions: TLA+
 
@@ -53,34 +52,10 @@ jobs:
 Pin the jar version in CI, even if local work uses nightly. Otherwise a nightly change
 can turn CI red with no code change.
 
-## GitHub Actions: Lean
-
-```yaml
-name: lean
-on:
-  pull_request:
-    paths: ["formal/**/lean/**"]
-jobs:
-  lake:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix: { project: [formal/<concern>/lean] }   # one entry per Lean project
-    steps:
-      - uses: actions/checkout@v4
-      - uses: leanprover/lean-action@v1
-        with: { lake-package-directory: "${{ matrix.project }}" }
-      - name: No sorry, audited axioms
-        working-directory: ${{ matrix.project }}
-        run: bash ../../../<path-to>/lean-model/scripts/check_trust.sh .
-```
-
-Copy `lean-model/scripts/check_trust.sh` into the repo (for example, `formal/scripts/`) so CI
-does not depend on the plugin being installed.
-
 ## Drift detection
 
 Run `scripts/correspondence_check.py formal/` (from this skill) in CI. It:
-- extracts `src: path:lines` tags from `.tla`, `.qnt`, and `.lean` files and CORRESPONDENCE.md rows,
+- extracts `src: path:lines` tags from `.tla` and `.qnt` files and CORRESPONDENCE.md rows,
 - fails if a referenced file is missing or a line range runs past the end of the file,
 - with `--since <git-ref>`, lists mapped files changed since that ref, so the PR author must
   confirm the model still matches.
@@ -91,8 +66,6 @@ now does something else) needs one of:
   (`tlaplus-model/references/trace-validation.md`). This is the strongest option and runs continuously.
 - **model-based testing:** traces generated from the spec drive the real code
   (`quint run --mbt`, or TLC `-simulate` plus a driver).
-- **differential testing:** a Lean executable model compared with the real function on random inputs
-  (`lean-model/references/differential-testing.md`).
 - **review:** the PR template asks "Does this change behavior described in `formal/*/CORRESPONDENCE.md`?"
 
 ## PR nudge

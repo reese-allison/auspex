@@ -41,8 +41,6 @@ lets `proof-simplify` read prior results.
    `formal/<concern>/evidence/`. A claim with no log is reported as "not recorded", never as passed.
    - TLA+: tool and version, states generated and distinct, depth, and the sanity checks that
      ran (must-fail invariants failed, coverage showed no dead actions).
-   - Lean: toolchain, `#print axioms` output for each headline theorem, the remaining `sorry`
-     count (must be 0 for any claim marked "proven"), and any use of `native_decide`.
 6. **Re-run.** The exact commands, copy-pasteable.
 7. **Next steps.** Suggested follow-up workflows (simplify, CI guard, deeper bounds).
 

@@ -10,7 +10,7 @@ Keep it in `formal/<concern>/CORRESPONDENCE.md` (template: `../assets/CORRESPOND
 
 ## What to record
 
-One row per model element (TLA+ action or variable, Lean function or structure field):
+One row per model element (TLA+ action or variable):
 
 | Model element | Code | Kind | Abstraction | Notes |
 |---|---|---|---|---|
@@ -49,7 +49,6 @@ cost states, not correctness.
 
 In the model, tag each action with its source so the map can be rebuilt:
 - TLA+: `\* src: src/cache.py:41-48`
-- Lean: `/-- src: src/cache.py:41-48 -/` docstring on the def
 
 `../scripts/correspondence_check.py` reads these tags and reports tags whose `file` is
 missing or whose line range falls past the end of the file (a W6 drift signal).
