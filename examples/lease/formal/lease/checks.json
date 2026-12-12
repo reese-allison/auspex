@@ -1,0 +1,106 @@
+{
+  "spec": "Lease.tla",
+  "purpose": {
+    "statement": "The bucket never accepts a write with an older fencing token than one it already accepted, the server hands out a new lease only after the last one ended, every grant carries a new token, and every request is eventually answered.",
+    "properties": [
+      "WritesInTokenOrder",
+      "OneHolder",
+      "TokensIncrease",
+      "EveryRequestAnswered"
+    ]
+  },
+  "cites": {
+    "wiki": "../../req",
+    "map": {}
+  },
+  "waivers": {},
+  "checks": [
+    {
+      "name": "main: 2 workers, 3 grants, 3 writes, all properties",
+      "kind": "main",
+      "cfg": "MC.cfg",
+      "expect": "pass",
+      "min_distinct_states": 500
+    },
+    {
+      "name": "main: 3 workers, 3 grants, 2 writes, safety only",
+      "kind": "main",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2, w3}\n    None = None\n    MaxToken = 3\n    MaxWrites = 2\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease\n",
+      "expect": "pass"
+    },
+    {
+      "name": "witness: a paused worker still believes it holds an expired lease (REQ-2)",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_StaleHolder\n",
+      "expect": "safety",
+      "expect_property": "W_StaleHolder"
+    },
+    {
+      "name": "witness: writes from two different grants reach the bucket",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_TwoGrantsWrote\n",
+      "expect": "safety",
+      "expect_property": "W_TwoGrantsWrote"
+    },
+    {
+      "name": "witness: a write from an expired lease is accepted before the next holder writes (open question 1)",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_LateWriteAccepted\n",
+      "expect": "safety",
+      "expect_property": "W_LateWriteAccepted"
+    },
+    {
+      "name": "mutant: bucket skips the fencing check",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "IF owned[w] >= lastToken",
+          "new": "IF TRUE"
+        }
+      ],
+      "expect": "safety",
+      "expect_property": "WritesInTokenOrder",
+      "targets": "WritesInTokenOrder"
+    },
+    {
+      "name": "mutant: server grants while the lease is held",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "    /\\ holder = None\n    /\\ token < MaxToken",
+          "new": "    /\\ token < MaxToken"
+        }
+      ],
+      "expect": "liveness",
+      "targets": "OneHolder"
+    },
+    {
+      "name": "mutant: a grant reuses the last token",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "/\\ token' = token + 1",
+          "new": "/\\ token' = token"
+        }
+      ],
+      "expect": "liveness",
+      "targets": "TokensIncrease"
+    },
+    {
+      "name": "mutant: server not fair -> a request waits forever",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "Fairness == \\A w \\in Workers : WF_vars(Grant(w) \\/ Refuse(w))",
+          "new": "Fairness == TRUE"
+        }
+      ],
+      "expect": "liveness",
+      "targets": "EveryRequestAnswered"
+    }
+  ]
+}

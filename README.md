@@ -72,7 +72,7 @@ formal/
 - **Bounds are always stated.** A passing check means "no counterexample within these
   bounds", never "correct".
 
-`scripts/verify_assets.py` re-checks every shipped model, the check-suite example, `mutate.py` and `tlc_summarize.py`. All 30
+`scripts/verify_assets.py` re-checks every shipped model, the check-suite example, `mutate.py`, `tlc_summarize.py` and the greenfield lease example. All 31
 checks passed on Linux with TLC v1.8.0 on Dec 12, 2026; a run from PowerShell is still to do. The upstream results and evaluation numbers are in
 [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills).
 
@@ -90,7 +90,7 @@ Each step is done when it runs from PowerShell on Windows without WSL2.
 - [x] Merge tla-skill into `tlaplus-model`, with a JSON check manifest and its suite checks: property coverage, mutant adequacy, same bounds and the cite check. The cite check finds `@cite` IDs and checks each has a page in the wiki folder the manifest names; the wiki tool checks the pages themselves.
 - [x] `mutate.py` (guard, assign, compare and fairness mutants, with a report of which property caught which) and `tlc_summarize.py` (result and first counterexample as a short changed-values table)
 - [ ] Run `scripts/verify_assets.py` from PowerShell on Windows
-- [ ] Rewrite workflow 3 as the greenfield spec stages and run stages 1 to 4 on a lease example
+- [x] Rewrite workflow 3 as five greenfield spec stages (purpose, draft, check, handoff, conform) with a `/auspex:spec` command, and run purpose, draft and check on a lease example in `examples/lease/`
 - [ ] Handoff, a Python trace helper and `trace_check.py`, reusing the CacheAside trace harness and `correspondence_check.py`
 - [ ] One greenfield eval case in `evals/`
 
@@ -104,6 +104,8 @@ Moved out of Auspex: the `project-wiki` skill and `wiki_lint.py` go to the wiki 
 skills/formal-verify/                orchestrator: workflows, correspondence, reproduction, report contract
 skills/tlaplus-model/                TLA+ skill: scripts/, assets/patterns/, references/
 skills/proof-simplify/               simplification skill: assets/tla/, references/
+commands/spec.md                     /auspex:spec <stage> <concern>, one greenfield stage at a time
+examples/lease/                      worked greenfield example: design note, requirement pages, spec, suite
 .claude/skills/*                     symlinks to the plugin skills (local development)
 evals/                               eval cases, prompts and five buggy fixtures
 scripts/verify_assets.py             re-check every shipped model

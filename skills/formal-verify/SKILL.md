@@ -27,7 +27,7 @@ Read `references/workflows.md` for the full step list of each. Match the request
 |---|---|
 | "Find bugs / races in X", "is this safe under concurrency" | **W1 Bug hunt** (default) |
 | "Review this PR/diff for races" | **W2 Change review** — model only the delta and what it touches |
-| "Check this design / protocol before we build it" | **W3 Design verification** — no code yet; spec is the design |
+| "Check this design / protocol before we build it", "spec this before we code it" | **W3 Design verification**: five greenfield stages from requirements to a checked spec and a handoff (`/auspex:spec`) |
 | "Simplify this using the proofs", "is this lock/check needed" | **W4 Proof-guided simplification** → `proof-simplify` |
 | "Keep this verified", "add the spec to CI" | **W5 Regression guard** |
 | "The code changed — is the spec still right?" | **W6 Drift check** |
@@ -90,7 +90,9 @@ formal/
   README.md                     # what is modeled, how to run it (keep short)
   findings.json                 # machine-readable results; drives the report
   <concern>/                    # one directory per scoped concern, kebab-case
-    SCOPE.md                    # scope note from step 1
+    SCOPE.md                    # scope note from step 1 (W1, W2)
+    SPEC.md                     # greenfield: purpose, assumptions, property table, results (W3)
+    log.md                      # greenfield: one line per stage (W3)
     CORRESPONDENCE.md           # model ↔ code map from step 4
     tla/ Spec.tla Properties.tla MC.cfg MC_live.cfg
     repro/                      # reproductions kept out of the user's test suite, if asked
@@ -140,7 +142,8 @@ system-wide; the scripts default to a project-local or user-cache location.
 
 ## Reference files
 
-- `references/workflows.md` — W1–W8 step lists (W7 removed in this fork), entry/exit criteria, hand-offs.
+- `references/workflows.md` — W1–W8 step lists (W7 removed in this fork), entry/exit criteria, hand-offs. W3 is the five greenfield stages.
+- `assets/SPEC.md` — the spec page template for W3. `examples/lease/` at the repo root is a worked run.
 - `references/choosing-tools.md` — TLA+ vs Apalache vs Quint vs "just write a stress test".
 - `references/correspondence.md` — how to map model ↔ code and keep it current.
 - `references/reproduce-and-fix.md` — trace → deterministic test, per language/runtime.

@@ -3,7 +3,8 @@
 
 Each TLA+ pattern must pass with the fix on and fail with the expected exit code with the
 fix off or in sanity mode; the trace validation harness must accept the good log and
-reject the drifted one; the proof-simplify refinement must hold.
+reject the drifted one; the proof-simplify refinement must hold; the check-suite
+examples, including the greenfield lease example, must pass.
 
   python scripts/verify_assets.py
 
@@ -26,6 +27,7 @@ SUITE = SK / "tlaplus-model" / "scripts" / "tlc_check.py"
 MUTATE = SK / "tlaplus-model" / "scripts" / "mutate.py"
 SUMMARIZE = SK / "tlaplus-model" / "scripts" / "tlc_summarize.py"
 SUITE_EXAMPLE = SK / "tlaplus-model" / "assets" / "suite" / "example"
+LEASE_EXAMPLE = ROOT / "examples" / "lease"
 PATTERNS = SK / "tlaplus-model" / "assets" / "patterns"
 SIMPLIFY = SK / "proof-simplify" / "assets" / "tla"
 
@@ -74,21 +76,24 @@ def main() -> int:
             else:
                 print(f"  FAIL  {mod:<22} {cfg:<14} exit {got} (want {want})")
                 failed += 1
-        # The check-suite example: witnesses and mutants must fail, the main runs must pass.
-        # It runs in a copy because the runner retranslates the PlusCal in place.
-        print("== Check suite example")
-        copy = Path(tmp) / "suite-example"
-        shutil.copytree(SUITE_EXAMPLE, copy)
-        got = subprocess.run(
-            [sys.executable, str(SUITE), "suite", str(copy / "checks.json")],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        ).returncode
-        name = "Counter checks.json"
-        if got == 0:
-            print(f"  ok    {name:<37} exit {got}")
-        else:
-            print(f"  FAIL  {name:<37} exit {got} (want 0)")
-            failed += 1
+        # The check suites: witnesses and mutants must fail, the main runs must pass.
+        # They run in copies because the runner retranslates PlusCal in place.
+        print("== Check suites")
+        for name, src, rel in (
+            ("Counter checks.json", SUITE_EXAMPLE, "checks.json"),
+            ("Lease example checks.json", LEASE_EXAMPLE, "formal/lease/checks.json"),
+        ):
+            copy = Path(tmp) / name.split()[0].lower()
+            shutil.copytree(src, copy, ignore=shutil.ignore_patterns(".tlc-out", ".tlc-runs"))
+            got = subprocess.run(
+                [sys.executable, str(SUITE), "suite", str(copy / rel)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            ).returncode
+            if got == 0:
+                print(f"  ok    {name:<37} exit {got}")
+            else:
+                print(f"  FAIL  {name:<37} exit {got} (want 0)")
+                failed += 1
         # The mutation run: every planted bug in the example must be caught.
         print("== Mutation and summary scripts")
         mcopy = Path(tmp) / "mutate-example"
@@ -111,7 +116,7 @@ def main() -> int:
         print(f"  {'ok  ' if ok else 'FAIL'}  {'LostUpdate MC_bug tlc_summarize.py':<37} exit {code}"
               + ("" if ok else " (want 1, the invariant and a table)"))
         failed += not ok
-    total = len(CHECKS) + 3
+    total = len(CHECKS) + 4
     for f in SK.rglob("*_TTrace_*.tla"):
         f.unlink(missing_ok=True)
     print(f"== {total} checks, {'all passed' if not failed else f'{failed} FAILED'}")

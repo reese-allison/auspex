@@ -6,7 +6,7 @@ W1 is the backbone; the others reuse its steps by number (W1.1 … W1.8, see SKI
 ## Contents
 - W1 Bug hunt
 - W2 Change review (PR / diff)
-- W3 Design verification (no code yet)
+- W3 Design verification (greenfield spec stages)
 - W4 Proof-guided simplification
 - W5 Regression guard (CI)
 - W6 Drift check
@@ -58,26 +58,68 @@ invariants.
 
 ---
 
-## W3 Design verification
+## W3 Design verification (greenfield spec stages)
 
-**Use when** there is a design doc, RFC, ADR, or whiteboard protocol, and no code yet
-(or the user wants to validate an idea before rewriting).
+**Use when** there is no code yet, or the user wants a design checked before a rewrite:
+requirements, a design doc, an RFC, an ADR or a whiteboard protocol.
 
-1. Extract actors, messages, state, and failure assumptions (crash? message loss?
-   duplication? reordering? clock skew?) from the doc. List the assumptions explicitly and
-   confirm them with the user. Wrong failure assumptions are the most common design-spec
-   mistake.
-2. Write the spec at design granularity (tlaplus-model; PlusCal or Quint is fine if the
-   team reads pseudocode more easily).
-3. Check safety, then liveness under explicitly stated fairness.
-4. Iterate the *design* with the user on counterexamples. Each iteration: counterexample →
-   design change → re-check.
-5. Output: the spec as the executable design, a list of invariants the implementation must
-   preserve, and a test plan derived from the spec (for example, model-based tests via
-   `quint run --mbt`, or one test per interesting trace).
+W3 runs as five stages. Each stage ends in files and one line appended to
+`formal/<concern>/log.md` (date, stage, result). The user approves twice: the property list
+(stage 1) and the handoff (stage 4). Everything else runs without stopping. Run one stage
+at a time with the `/auspex:spec <stage> <concern>` command, or all of them in order.
 
-**Exit:** a design that passes checks at stated bounds, plus a hand-off package for
-implementers. Recommend W5 once code exists.
+**Inputs.** Requirement pages: one Markdown file per requirement, named by its ID
+(`REQ-1.md`), each holding the statement and where it came from. A wiki tool can write
+these, or the user can. If there are none, stage 1 writes a minimal page per requirement it
+reads from the design doc (ID, one-sentence statement, `must`/`should`/`may`, source file and
+line) into the folder `checks.json` will name, and marks each one as written by Auspex.
+Auspex never edits requirement pages it did not write.
+
+1. **Purpose and properties** (`/auspex:spec purpose`). Read the requirement pages and any
+   ADRs. Write `formal/<concern>/SPEC.md` from `assets/SPEC.md`:
+   - the purpose statement (tlaplus-model step 0),
+   - the actors, state, messages and failure assumptions (crash, message loss, duplication,
+     reordering, clock skew, pauses). Wrong failure assumptions are the most common design-spec
+     mistake, so each one is listed as a line the user can strike,
+   - a property table: name, kind (invariant, action property, liveness), plain meaning and
+     the requirement IDs it cites,
+   - each `must` requirement either covered by a property or listed as out of the spec with
+     a reason,
+   - contradictions and gaps in the requirements as open questions, never guessed at.
+
+   **Stop for approval.** A wrong property list makes every later check meaningless.
+   The approved list is frozen: later stages may not weaken or drop a property without the
+   user's OK, and any such change is recorded in `log.md`.
+2. **Draft** (`/auspex:spec draft`). Follow the tlaplus-model loop. Action names come from
+   requirement verbs (`RequestLease` from REQ-3). Put `\* @cite REQ-n` on or above every
+   property definition. Write the spec, its configs and a first `checks.json` with `cites`
+   pointing at the requirement folder: main checks, a witness for each fault assumption and
+   for the left side of each implication, one hand-written mutant per purpose property, and an
+   unfair mutant for each liveness property. Then add the useful ones from
+   `mutate.py checks`.
+3. **Check** (`/auspex:spec check`). Run `tlc_check.py suite` and `mutate.py run`. On a
+   failure, read `tlc_summarize.py` output, never the raw log. Decide which it is:
+   - a spec mistake (wrong atomicity, missing guard, a variable left unconstrained): fix
+     the spec and re-run,
+   - a design gap (the requirements allow a bad behavior): write it up as an open question in
+     `SPEC.md` with the counterexample in domain words, and stop. Never close a design gap
+     with a quiet spec edit, a new fairness condition or a state constraint.
+
+   Three repair rounds at most, then stop and report what is still failing. A timed-out run
+   is `INCONCLUSIVE` and fails the stage. When the suite passes, fill in the results section
+   of `SPEC.md` in the tlaplus-model report shape, with the bounds.
+4. **Handoff** (`/auspex:spec handoff`). Write `CORRESPONDENCE.md` with each action mapped
+   to the function that will own it and each variable to the code state that holds it
+   (paths left blank until the code exists), the trace hook contract, and seed tests from TLC
+   traces and witnesses. **Stop for approval** before coding starts.
+5. **Conform** (`/auspex:spec conform`). Once code exists, run the tests with tracing on
+   and replay each trace against the spec with `trace_check.py`, then run
+   `correspondence_check.py`. A rejected trace names the first step the spec does not
+   allow. Runs in CI too (W5); after that, W6 covers drift.
+
+**Exit:** a spec that passes its suite at stated bounds, a `SPEC.md` the user approved, and
+a handoff package. Coding is not a stage: any coding agent works from the handoff, naming
+the requirement IDs and spec actions each task implements.
 
 ---
 
