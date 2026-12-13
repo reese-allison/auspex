@@ -1,12 +1,8 @@
 ---
 id: REQ-4
-type: req
-status: draft
 level: must
-sources:
-  - raw/lease-service.md#L15-L16
-last-verified: 2026-12-12
-written-by: auspex (stage 1)
+source: raw/lease-service.md item 4
+written-by: auspex (stage 1); replace with the wiki tool's page when there is one
 ---
 # REQ-4
 

@@ -1,13 +1,9 @@
 ---
 id: REQ-1
-type: req
-status: draft
 level: must
-sources:
-  - docs/design.md#L12-L14
-last-verified: 2026-01-31
-written-by: auspex (stage 1)
+source: docs/design.md item 1
+written-by: auspex (stage 1); replace with the wiki tool's page when there is one
 ---
-# REQ-1: Short name
+# REQ-1
 
 One sentence that says what must hold, in the design's own words.

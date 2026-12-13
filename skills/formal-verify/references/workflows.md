@@ -87,10 +87,8 @@ says. `examples/lease/` at the repo root is a worked run.
 repo root unless the project already keeps them somewhere else; `checks.json` points at that
 folder with `"cites": {"wiki": "<path from checks.json>"}`. A wiki tool can write these, or
 the user can. If there are none, stage 1 writes a minimal page per requirement it reads from
-the design doc, from `assets/REQ.md`: ID, type, `status: draft`, level, sources as a file
-and line range, the day written as `last-verified`, who wrote it, and a one-sentence
-statement. These are the fields qwiki (the wiki tool) uses, so its lint can adopt the pages
-later; with qwiki, the pages live in `wiki/req/` and `cites.wiki` points at `wiki/`. The level is `must`, `should` or `may` as the source says; a design note that
+the design doc, from `assets/REQ.md`: ID, level, source, who wrote it, and a one-sentence
+statement. The level is `must`, `should` or `may` as the source says; a design note that
 states plain facts ("a seat must never", "every job ends", "only one worker") is `must`.
 Mark each page as written by Auspex. Auspex never edits requirement pages it did not write;
 a requirement it finds later (stage 3) gets a new page and a `log.md` line.
