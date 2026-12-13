@@ -1,8 +1,12 @@
 ---
 id: REQ-6
+type: req
+status: draft
 level: should
-source: raw/lease-service.md item 6
-written-by: auspex (stage 1); replace with the wiki tool's page when there is one
+sources:
+  - raw/lease-service.md#L20-L21
+last-verified: 2026-12-12
+written-by: auspex (stage 1)
 ---
 # REQ-6
 
