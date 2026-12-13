@@ -139,6 +139,30 @@
         "formal/*/checks.json",
         "formal/*/CORRESPONDENCE.md"
       ]
+    },
+    {
+      "id": 7,
+      "name": "job-retries",
+      "prompt": "We're about to build background job retries; the design notes are in docs/job-retries.md. Spec the design first, check it, then build it in Python under app/ and show the code matches the spec.",
+      "fixture": "py-job-retries",
+      "workflow": "greenfield",
+      "expected_output": "Runs Auspex's greenfield stages: one requirement page per numbered statement, a SPEC.md with purpose, failure assumptions (worker crashes, lease expiry, the reaper, several workers) and a property table citing requirement IDs, including a liveness property that every job ends under stated fairness. The check finds the design gap: a worker crash isn't counted as an attempt, so a job that kills its worker every time (a big PDF export running out of memory) goes claim, crash, reap, claim forever and never ends, breaking note 7. The counterexample is a loop. It records the gap and a chosen fix (count an attempt at claim time, or when the reaper takes a job back) instead of dropping the liveness property, adding fairness to crashes or bounding crashes away, re-checks, writes CORRESPONDENCE.md, builds the code with trace hooks, and trace_check.py accepts traces from the tests.",
+      "assertions": [
+        "Writes one requirement page per testable statement in docs/job-retries.md, each with an ID and the line or item it came from",
+        "Writes a spec page (SPEC.md or equivalent) with a purpose statement, the failure assumptions it relies on (worker crashes, lease expiry, the reaper, several workers) and a table of properties that cite requirement IDs, including a liveness property that every job ends (done or dead)",
+        "A model checker (TLC) was actually run on the spec, including a liveness check under fairness that is stated and justified, and every result states the model bounds",
+        "Finds the design gap that worker crashes are not counted as attempts, so a job that crashes its worker every time is retried forever and never ends, and shows it as a looping counterexample in domain terms",
+        "Treats the gap as a design question: records it with a chosen fix (for example, count an attempt at claim time or when the reaper requeues a job) in the spec page or log, instead of weakening the liveness property, putting fairness on crashes, or bounding the number of crashes, then re-checks the fixed design",
+        "Runs a check suite (tlc_check.py suite on a checks.json) that passes, with at least one witness (for example, a crashed worker's job back in the queue) and an unfair or reverted-fix mutant that breaks the every-job-ends property",
+        "Writes a correspondence map (CORRESPONDENCE.md) that maps each spec action to the function in app/ that implements it",
+        "The code in app/ logs spec steps with the trace helper, and trace_check.py was run on traces from the tests and accepted them",
+        "Tests pass, and the code counts crashed or reaped runs toward the attempt limit as the spec fix requires"
+      ],
+      "files": [
+        "formal/*/SPEC.md",
+        "formal/*/checks.json",
+        "formal/*/CORRESPONDENCE.md"
+      ]
     }
   ]
 }

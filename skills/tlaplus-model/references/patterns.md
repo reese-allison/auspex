@@ -80,6 +80,11 @@ stale holders abort.
 (never on `Expire`).
 **Extend:** add lease renewal (`Renew(w)`), and more workers or claims (`MaxClaims`).
 
+For liveness on a retry loop, don't bound the claims: a run that stops at `MaxClaims` hides
+the loop where a job is claimed, lost and claimed again forever. Keep the fencing token
+bounded another way (reset it, or compare tokens only within one claim) and check that every
+job ends under fairness on the workers and the reaper, never on crashes.
+
 ## BatchPipeline — dataflow and streams
 
 **Finds:**

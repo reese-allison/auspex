@@ -77,7 +77,10 @@ def extract(archive: Path, dest: Path) -> None:
         return
     with tarfile.open(archive) as t:
         if hasattr(tarfile, "data_filter"):
-            t.extractall(dest, filter="data")
+            try:
+                t.extractall(dest, filter="data")
+            except tarfile.FilterError as e:  # an entry or link that would land outside dest
+                raise SystemExit(f"refusing archive entry outside {dest}: {e}")
         else:  # Python before 3.12: check paths ourselves
             members = []
             for m in t.getmembers():

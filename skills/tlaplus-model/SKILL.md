@@ -1,6 +1,6 @@
 ---
 name: tlaplus-model
-description: "TLA+/TLC model-checking skill. Use it whenever TLA+, PlusCal, Quint, Apalache, TLC, a .tla/.cfg file, or model-checker output appears. That includes a pasted TLC error or State 1/State 2… counterexample the user wants explained or triaged, even if it looks answerable by reading alone. Also use it to write, run, scale, or fix specs; debug slow or exploding TLC runs; check invariants, liveness, and fairness; replay production logs against a spec; or \"model\"/\"exhaustively check\" concurrent code, protocols, queues, caches, schedulers, leases, retries, and state machines for races, lost updates, double-spends, deadlocks, and ordering bugs, even for a design with no code yet. Also for \"verify the design\" asks, and for checking whether a green TLC run proves anything. Not for runtime race detectors, Jepsen, Alloy, Lean or Coq proofs, or UI state-machine libraries. Pair with formal-verify for the full bug-hunt loop."
+description: "TLA+/TLC model-checking skill. Use it whenever TLA+, PlusCal, Quint, Apalache, TLC, a .tla/.cfg file, or model-checker output appears. That includes a pasted TLC error or State 1/State 2… counterexample the user wants explained or triaged, even if it looks answerable by reading alone. Also use it to write, run, scale, or fix specs; debug slow or exploding TLC runs; check invariants, liveness, and fairness; replay production logs against a spec; or \"model\"/\"exhaustively check\" concurrent code, protocols, queues, caches, schedulers, leases, retries, sagas and compensating steps, workflow orchestrators, and state machines for races, lost updates, double-spends, deadlocks, and ordering bugs, even for a design with no code yet. Also for \"verify the design\" asks, and for checking whether a green TLC run proves anything. Not for runtime race detectors, Jepsen, Alloy, Lean or Coq proofs, or UI state-machine libraries. Pair with formal-verify for the full bug-hunt loop."
 ---
 
 # tlaplus-model
@@ -25,7 +25,8 @@ $PY $S/tlc.py Spec.tla --config MC.cfg -- -simulate num=200000 -depth 60   # ran
 ```
 
 The scripts are plain Python 3.9+ with no packages, so they run the same in PowerShell,
-macOS and Linux. `tlc.py` runs SANY, then TLC with `-workers auto`, and saves the JSON counterexample. It also
+macOS and Linux. They find the jars in `$AUSPEX_TOOLS` when it is set, else in the user cache
+that `setup_tla.py` installs to (`references/tlc-cli.md` has the order). `tlc.py` runs SANY, then TLC with `-workers auto`, and saves the JSON counterexample. It also
 prints a step table (action, code pointer, changed variables) produced by `parse_tlc_trace.py`.
 It exits with TLC's code: 0 ok, 11 deadlock, 12 invariant, 13 temporal/action property,
 10 ASSUME/POSTCONDITION false, 150 parse error. Full CLI notes: `references/tlc-cli.md`.
@@ -80,7 +81,7 @@ summarizes each failed check.
    - (a) a **sanity invariant** that must be violated (for example, "the done state is never
      reached"), which shows the interesting states are reachable;
    - (b) the **bug toggle**: turn the fix off and confirm the target property fails;
-   - (c) `-coverage 1` shows no action that is never enabled.
+   - (c) `-coverage 1` shows no action with 0 states generated (the table is in `tlc.log`).
 
    A spec that has never failed is not evidence. For anything beyond a quick check, put
    these in a check suite (next section) so the runner enforces them.
@@ -146,8 +147,12 @@ $PY $S/mutate.py checks Spec.tla --cfg MC.cfg   # the same mutants as checks.jso
 ```
 
 It drops guards, loses updates, moves `<`/`<=` boundaries and removes fairness, in the
-behavior only, never in the properties under check. It fails when a property breaks under no
-mutant, since that property may be vacuous. A surviving mutant needs a look: either it
+behavior only, never in the properties under check. It first checks that the unmutated spec
+passes, since otherwise every mutant would look caught. It exits 1 when a property breaks under
+no mutant, since that property may be vacuous; that is a prompt to look, not a verdict. An
+action property or a liveness property often needs a hand-written mutant (a step that goes
+backwards, a missing fairness condition) that the automatic operators don't make; once a
+suite mutant breaks it, the property is covered. A surviving mutant needs a look: either it
 changes nothing that matters, or a property is missing. Copy the mutants worth keeping into
 the suite with a `targets` field.
 

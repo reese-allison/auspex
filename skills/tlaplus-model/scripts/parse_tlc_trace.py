@@ -26,6 +26,8 @@ from pathlib import Path
 
 SRC_TAG = re.compile(r"\\\*\s*src:\s*(\S+)")
 TEXT_STATE = re.compile(r"^State (\d+): <(.+?)>\s*$")
+TEXT_STUTTER = re.compile(r"^State (\d+): Stuttering\s*$")
+TEXT_BACK = re.compile(r"^Back to state (\d+)(?:: <(.+?)>)?\s*$")
 TEXT_ACTION = re.compile(r"^(\w+)(?:\((.*?)\))?\s+line (\d+), col \d+ to line (\d+), col \d+ of module (\w+)")
 
 
@@ -69,7 +71,7 @@ COMMENT_RE = re.compile(r"^\s*(\\\*|\(\*|\*)")
 def _index_file(path: Path) -> dict[str, str]:
     """Map operator name -> src tag for one module. A tag belongs to a definition if it is
     in the contiguous comment block directly above it, or on/inside its body."""
-    lines = path.read_text(errors="replace").splitlines()
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     defs = [(i, m.group(1)) for i, l in enumerate(lines) if (m := DEF_RE.match(l))]
     idx: dict[str, str] = {}
     for n, (i, name) in enumerate(defs):
@@ -140,6 +142,21 @@ def from_text(text: str) -> tuple[list[dict], str | None]:
     last_var = None
     for raw in text.splitlines():
         line = raw.rstrip()
+        if m := TEXT_STUTTER.match(line):      # liveness: the behavior stops changing here
+            prev = steps[-1]["state"] if steps else {}
+            steps.append({"step": int(m.group(1)), "action": "Stuttering", "params": "",
+                          "actor": None, "state": dict(prev), "module": None})
+            cur, last_var = None, None
+            continue
+        if m := TEXT_BACK.match(line):         # liveness: the behavior loops back to an earlier state
+            n = int(m.group(1))
+            target = next((x["state"] for x in steps if x["step"] == n), {})
+            am = TEXT_ACTION.match(m.group(2) or "")
+            label = f"{am.group(1)}, back to state {n}" if am else f"back to state {n}"
+            steps.append({"step": len(steps) + 1, "action": label, "params": "",
+                          "actor": None, "state": dict(target), "module": am.group(5) if am else None})
+            cur, last_var = None, None
+            continue
         if m := TEXT_STATE.match(line):
             num, label = int(m.group(1)), m.group(2)
             action, params = "Init", ""
@@ -180,10 +197,23 @@ def main() -> int:
     ap.add_argument("--hide", default="", help="comma-separated variables to omit (auxiliary vars)")
     args = ap.parse_args()
 
-    raw = args.trace.read_text(errors="replace")
+    for stream in (sys.stdout, sys.stderr):  # a Windows code page may lack the warning sign
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    if not args.trace.is_file():
+        print(f"error: no such file: {args.trace}", file=sys.stderr)
+        return 2
+    raw = args.trace.read_text(encoding="utf-8", errors="replace")
     try:
-        steps, module = from_json(json.loads(raw))
-    except (json.JSONDecodeError, TypeError, KeyError, IndexError):
+        doc = json.loads(raw)
+    except json.JSONDecodeError:
+        doc = None
+    try:
+        # Only a JSON object can be a -dumpTrace file; anything else is read as TLC text.
+        steps, module = from_json(doc) if isinstance(doc, dict) else from_text(raw)
+    except (TypeError, KeyError, IndexError, AttributeError, ValueError):
         steps, module = from_text(raw)
     if not steps:
         print("no counterexample found in input", file=sys.stderr)

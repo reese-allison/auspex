@@ -10,8 +10,9 @@ in the properties: read each survivor and decide which.
 Operators, applied to the spec's behavior only (never to the properties being checked,
 `TypeOK`, witnesses named `W_*`, or a PlusCal `define` block):
 
-  guard     drop one enabling condition: a PlusCal `await`/`when` becomes TRUE, or an
-            unprimed conjunct of a TLA+ action becomes TRUE
+  guard     drop one enabling condition: a PlusCal `await`/`when` becomes TRUE, or any
+            unprimed conjunct of a TLA+ action becomes TRUE (an action is an operator that
+            primes a variable or has an UNCHANGED)
   assign    lose one update: a PlusCal `x := e` becomes `skip`, a TLA+ `x' = e` becomes
             `x' = x`
   compare   move a boundary: < and <=, > and >= swap (also \\leq, \\geq, =<)
@@ -25,8 +26,13 @@ Usage:
   python mutate.py checks Spec.tla [--cfg Spec.cfg] [--out mutants.json]   # tlc_check entries
   python mutate.py run    Spec.tla [--cfg Spec.cfg] [--timeout 300] [--json out.json]
 
-`run` exits 0 when every property in the cfg (type invariants aside) is broken by at
-least one mutant, and 1 otherwise. Survivors are listed but don't fail the run.
+`run` first checks that the unmutated spec passes with the cfg. It exits 0 when every
+property in the cfg (type invariants aside) is broken by at least one mutant, and 1
+otherwise, including when the unmutated spec fails or the cfg has no such property.
+Survivors are listed but don't fail the run. TLC stops at the first property it finds
+broken, so a mutant caught by one property may break others too: for each property that no
+mutant broke, `run` re-checks the caught mutants with that property alone before calling it
+unbroken.
 
 Standard library only.
 """
@@ -135,7 +141,11 @@ def definitions(lines: list[str]) -> list[tuple[str | None, bool]]:
     primed: dict[str, bool] = {}
     for i, l in enumerate(lines):
         if owner[i]:
-            primed[owner[i]] = primed.get(owner[i], False) or bool(re.search(r"\w'", code_part(l)))
+            # An action primes a variable, or says UNCHANGED (a guarded step that changes
+            # nothing, like a refusal, is still an action worth mutating).
+            code = code_part(l)
+            primed[owner[i]] = primed.get(owner[i], False) or bool(re.search(r"\w'", code)) \
+                or "UNCHANGED" in code
     return [(o, primed.get(o, False) if o else False) for o in owner]
 
 
@@ -157,6 +167,17 @@ def first_conjunct(expr: str) -> tuple[str, str]:
                 k -= 1
             return expr[:k], expr[k:]
     return expr.rstrip(), ""
+
+
+def all_conjuncts(expr: str) -> list[str]:
+    """Split `A /\\ B /\\ C` into ["A", "B", "C"] at bracket depth 0."""
+    parts = []
+    while True:
+        head, tail = first_conjunct(expr)
+        parts.append(head)
+        if not tail:
+            return parts
+        expr = tail.lstrip()[2:].lstrip()
 
 
 def make_unique(text: str, lines: list[str], i: int, new_line: str) -> tuple[str, str] | None:
@@ -212,15 +233,22 @@ def find_mutants(spec_text: str, cfg_text: str, ops: tuple[str, ...]) -> list[Mu
                     add("guard", i, code[:m.start(2)] + "TRUE" + code[m.end(2):] + rest)
             elif is_action:
                 m = re.match(CONJ, code)
-                head, tail = first_conjunct(m.group(2)) if m else ("", "")
-                if m and "'" not in head and "UNCHANGED" not in head and head != "TRUE" \
-                        and not re.match(r"^(\\E|\\A|IF|CASE|LET|\\/|/\\)", head) and i + 1 < len(lines):
+                if m and i + 1 < len(lines):
                     nxt = lines[i + 1]
                     col = len(m.group(1)) - 3
                     cont = nxt.strip() and len(nxt) - len(nxt.lstrip()) > col + 1 \
                         and not nxt.lstrip().startswith(("/\\", "\\/"))
-                    if not cont:
-                        add("guard", i, m.group(1) + "TRUE" + tail + rest)
+                    # Each unprimed conjunct on the line is a guard: `/\ A /\ B` gives one
+                    # mutant that drops A and one that drops B.
+                    parts = all_conjuncts(m.group(2)) if not cont else []
+                    for k, head in enumerate(parts):
+                        h = head.strip()
+                        if "'" in h or "UNCHANGED" in h or h == "TRUE" \
+                                or re.match(r"^(\\E|\\A|IF|CASE|LET|\\/|/\\)", h):
+                            continue
+                        lead = head[:len(head) - len(head.lstrip())]
+                        new = parts[:k] + [lead + "TRUE"] + parts[k + 1:]
+                        add("guard", i, m.group(1) + " /\\ ".join(x.strip() if j else x for j, x in enumerate(new)) + rest)
 
         if "assign" in ops:
             if pluscal:
@@ -295,6 +323,23 @@ def cmd_checks(a) -> int:
     return 0
 
 
+def cfg_with_only(cfg_text: str, sections: dict[str, list[str]], prop: str) -> str:
+    """The cfg text with its INVARIANT and PROPERTY sections replaced by `prop` alone.
+
+    Works on lines, not tokens, so constant values (strings with spaces) stay as written.
+    """
+    out, skipping = [], False
+    for line in tc.strip_cfg_comments(cfg_text).splitlines():
+        first = line.split()[0] if line.split() else ""
+        if first in tc.CFG_KEYWORDS:
+            skipping = first in ("INVARIANT", "INVARIANTS", "PROPERTY", "PROPERTIES")
+        if not skipping:
+            out.append(line)
+    kind = "INVARIANT" if prop in tc.cfg_names(sections, "INVARIANT") else "PROPERTY"
+    out.append(f"{kind} {prop}")
+    return "\n".join(out) + "\n"
+
+
 def cmd_run(a) -> int:
     spec, cfg, cfg_text, muts = load(a)
     if not cfg_text:
@@ -302,10 +347,26 @@ def cmd_run(a) -> int:
     if not muts:
         print("no mutation sites found")
         return 1
-    jar = tc.find_jar(a.jar, spec.parent)
-    log_dir = tc.make_log_dir(spec, a.log_dir)
     s = tc.parse_cfg(cfg_text)
     props = [n for n in tc.cfg_names(s, "INVARIANT") + tc.cfg_names(s, "PROPERTY") if not TYPE_NAMES.match(n)]
+    if not props:
+        print(f"RESULT: {cfg} checks no invariant or property besides type invariants, "
+              "so there is nothing for a mutant to break.")
+        return 1
+    jar = tc.find_jar(a.jar, spec.parent)
+    log_dir = tc.make_log_dir(spec, a.log_dir)
+    # The unmutated spec must pass first. If it already breaks a property, every mutant
+    # breaks it too, and each one would be counted as caught.
+    print("... unmutated spec", flush=True)
+    base = tc.Check({"name": "unmutated", "kind": "main", "cfg": cfg, "expect": "pass",
+                     "timeout": a.timeout}, 1)
+    base.retranslate = True
+    b = tc.run_check(base, spec, jar, a.workers, [], log_dir)
+    if not b["ok"]:
+        what = ", ".join(b.get("violated") or []) or b["result"]
+        print(f"RESULT: the unmutated spec doesn't pass with {cfg} (got {what}), so mutants "
+              f"can't show anything. Fix the spec or cfg first. Log: {b.get('log_file', log_dir)}")
+        return 1
     kills: dict[str, list[str]] = {p: [] for p in props}
     rows = []
     for m in muts:
@@ -329,10 +390,30 @@ def cmd_run(a) -> int:
         rows.append({"id": m.id, "op": m.op, "line": m.line, "before": m.before, "after": m.after,
                      "result": res, "violated": names, "status": status, "log_file": r.get("log_file")})
 
+    # TLC stops at the first property a mutant breaks, so a property that is always checked
+    # after another one can look "never broken". Before calling a property unbroken, re-run
+    # the caught mutants with that property alone in the cfg.
+    for p in [p for p in props if not kills[p]]:
+        alone = cfg_with_only(cfg_text, s, p)
+        for r in rows:
+            if r["status"] != "caught":
+                continue
+            m = next(x for x in muts if x.id == r["id"])
+            print(f"... {m.id} again, checking only {p}", flush=True)
+            chk = tc.Check({"name": f"{m.id}-only-{p}", "kind": "mutant", "cfg_text": alone,
+                            "mutate": [{"old": m.old, "new": m.new}], "expect": "violation",
+                            "timeout": a.timeout}, 1)
+            rr = tc.run_check(chk, spec, jar, a.workers, [], log_dir)
+            if p in (rr.get("violated") or []) or (rr["result"] == "liveness" and not rr.get("violated")):
+                kills[p].append(m.id)
+                r.setdefault("also_breaks", []).append(p)
+
     w = max(len(r["id"]) for r in rows)
     print(f"\n=== Mutation run: {spec.name} with {cfg} ===")
     for r in rows:
         what = ", ".join(r["violated"]) or r["result"]
+        if r.get("also_breaks"):
+            what += f" (alone, also breaks {', '.join(r['also_breaks'])})"
         print(f"[{r['status']:<8}] {r['id']:<{w}} {r['op']:<8} line {r['line']:<4} {what}")
         print(f"            {r['before']}  ->  {r['after']}")
     caught = [r for r in rows if r["status"] == "caught"]

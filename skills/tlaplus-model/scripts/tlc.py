@@ -69,8 +69,13 @@ def find_java(tools: Path) -> str | None:
     return None
 
 
+def jar_path(tools: Path) -> Path:
+    """tla2tools.jar: $TLA2TOOLS when set, else the one in the tools dir."""
+    return Path(os.environ.get("TLA2TOOLS") or tools / "tla2tools.jar")
+
+
 def classpath(tools: Path) -> str | None:
-    jar = Path(os.environ.get("TLA2TOOLS") or tools / "tla2tools.jar")
+    jar = jar_path(tools)
     if not jar.is_file():
         return None
     parts = [str(jar)]
@@ -110,7 +115,20 @@ def resolve_config(cfg: str | None, spec_dir: Path, module: str) -> Path:
     return Path.cwd() / p
 
 
+def tolerant_output() -> None:
+    """Print characters the console can't show as "?" instead of crashing.
+
+    A Windows console or pipe often uses a code page such as cp1252, which has no "⚠".
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str]) -> int:
+    tolerant_output()
     try:
         ns, extra = parse_args(argv)
     except SystemExit as e:  # argparse error or --help
@@ -130,7 +148,9 @@ def main(argv: list[str]) -> int:
         return 2
     cp = classpath(tools)
     if not cp:
-        print(f"tla2tools.jar not found in {tools}; run {HERE / 'setup_tla.py'}", file=sys.stderr)
+        where = "TLA2TOOLS points at" if os.environ.get("TLA2TOOLS") else "looked for"
+        print(f"tla2tools.jar not found ({where} {jar_path(tools)}); run {HERE / 'setup_tla.py'}",
+              file=sys.stderr)
         return 2
 
     def java_run(args: list[str], **kw) -> subprocess.CompletedProcess:
@@ -193,10 +213,15 @@ def main(argv: list[str]) -> int:
 
     has_cex = cex.is_file() and cex.stat().st_size > 0
     if has_cex or re.search(r"^State 1:", text, re.M):
-        src = cex if has_cex else log
+        # The log keeps TLA+ text as TLC printed it ({a, b}, model values bare); TLC's JSON dump
+        # writes sets as lists and model values as strings. So read the log when it has the
+        # trace, and fall back to the JSON dump.
+        src = log if re.search(r"^State 1:", text, re.M) else cex
+        # The child writes UTF-8 whatever the console's code page, so trace.md keeps "⚠".
         parsed = subprocess.run(
             [sys.executable, str(HERE / "parse_tlc_trace.py"), str(src), "--spec", str(spec)],
-            capture_output=True, text=True, errors="replace",
+            capture_output=True, encoding="utf-8", errors="replace",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         )
         if parsed.returncode == 0:
             trace_md.write_text(parsed.stdout, encoding="utf-8")

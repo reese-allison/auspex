@@ -30,6 +30,8 @@ The script writes a trace module that extends the spec, copies the spec folder t
 place, and runs TLC there once per trace. A rejected trace is cut down to the longest prefix
 the spec accepts, and the script prints the first step it refuses and the spec state before
 it. Exit code: 0 if every trace is accepted, 1 if any is rejected, 2 on a setup or TLC error.
+A trace with no steps, or a step that names an action, argument or variable the spec doesn't
+have, is a setup error: it is reported before TLC runs.
 Plain Python 3.9+, standard library only.
 """
 from __future__ import annotations
@@ -50,19 +52,28 @@ SUMMARIZE = HERE / "tlc_summarize.py"
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
+class SetupError(Exception):
+    """A problem with trace.json, a trace file or the spec: exit 2 with this message."""
+
+
 def read_trace(path: Path) -> list[dict]:
+    if not path.is_file():
+        raise SetupError(f"trace not found: {path}")
     events = []
-    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         if not line.strip():
             continue
         try:
             ev = json.loads(line)
         except json.JSONDecodeError as e:
-            raise SystemExit(f"{path}:{n}: not JSON ({e})")
+            raise SetupError(f"{path}:{n}: not JSON ({e})")
         if not isinstance(ev, dict) or not isinstance(ev.get("action"), str):
-            raise SystemExit(f"{path}:{n}: each line needs an \"action\" string")
+            raise SetupError(f"{path}:{n}: each line needs an \"action\" string")
         ev.setdefault("args", {})
         ev.setdefault("vars", {})
+        for key in ("args", "vars"):
+            if not isinstance(ev[key], dict):
+                raise SetupError(f"{path}:{n}: \"{key}\" must be a JSON object of name: value")
         events.append(ev)
     return events
 
@@ -71,8 +82,67 @@ def action_params(spec_text: str, action: str) -> list[str]:
     """Parameter names of an action definition, in order. [] for no parameters."""
     m = re.search(rf"^{re.escape(action)}\s*(\(([^)]*)\))?\s*==", spec_text, re.M)
     if not m:
-        raise SystemExit(f"action {action} is not defined in the spec (definitions must start a line)")
+        raise SetupError(f"action {action} is not defined in the spec (definitions must start a line)")
     return [p.strip() for p in (m.group(2) or "").split(",") if p.strip()]
+
+
+def load_config(path: Path) -> dict:
+    """Read trace.json and check the shape of each field it may hold."""
+    if not path.is_file():
+        raise SetupError(f"trace config not found: {path}")
+    try:
+        cfg = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise SetupError(f"{path} is not valid JSON: {e}")
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("spec"), str) or not cfg["spec"]:
+        raise SetupError(f"{path} needs \"spec\": the .tla file next to it")
+    consts = cfg.get("constants", {})
+    if not isinstance(consts, dict) or not all(
+            isinstance(v, (str, int)) and not isinstance(v, bool) for v in consts.values()):
+        raise SetupError(f"{path}: \"constants\" must map each constant to a TLA+ expression string")
+    for key in ("sets", "free_actions"):
+        v = cfg.get(key, [])
+        if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+            raise SetupError(f"{path}: \"{key}\" must be a list of strings"
+                             + (" (TLA+ expressions)" if key == "free_actions" else ""))
+    budget = cfg.get("free_budget", 0)
+    if isinstance(budget, str) and budget.strip().isdigit():
+        budget = int(budget)
+    if not isinstance(budget, int) or isinstance(budget, bool) or budget < 0:
+        raise SetupError(f"{path}: \"free_budget\" must be a whole number, 0 or more")
+    return cfg
+
+
+def check_names(spec_text: str, trace: Path, events: list[dict]) -> None:
+    """Every logged action, argument and variable must exist in the spec.
+
+    A typo would otherwise be silent (an unknown variable is never compared) or would show
+    up as a refused step that has nothing to do with the code's behavior.
+    """
+    if not events:
+        raise SetupError(f"{trace} has no steps, so it shows nothing. Was AUSPEX_TRACE set "
+                         "while the code ran, and does the code call step()?")
+    variables = set(spec_variables(spec_text))
+    params: dict[str, list[str]] = {}
+    for n, ev in enumerate(events, 1):
+        where = f"{trace} step {n} ({ev['action']})"
+        if ev["action"] not in params:
+            try:
+                params[ev["action"]] = action_params(spec_text, ev["action"])
+            except SetupError as e:
+                raise SetupError(f"{where}: {e}")
+        want, got = params[ev["action"]], list(ev["args"])
+        extra = [x for x in got if x not in want]
+        missing = [x for x in want if x not in got]
+        if extra or missing:
+            raise SetupError(
+                f"{where}: args must be the action's parameters ({', '.join(want) or 'none'})"
+                + (f"; unknown: {', '.join(extra)}" if extra else "")
+                + (f"; missing: {', '.join(missing)}" if missing else ""))
+        unknown = [v for v in ev["vars"] if v not in variables]
+        if unknown:
+            raise SetupError(f"{where}: {', '.join(unknown)} is not a variable of the spec "
+                             f"(it has: {', '.join(sorted(variables)) or 'none found'})")
 
 
 def spec_variables(spec_text: str) -> list[str]:
@@ -159,11 +229,15 @@ def trace_cfg(cfg: dict) -> str:
 
 
 def run_tlc(work: Path, mod: str, trace_file: Path, out: Path) -> int:
-    env = {**os.environ, "AUSPEX_TRACE_FILE": str(trace_file)}
-    return subprocess.run(
+    env = {**os.environ, "AUSPEX_TRACE_FILE": str(trace_file), "PYTHONIOENCODING": "utf-8"}
+    r = subprocess.run(
         [sys.executable, str(TLC), f"{mod}.tla", "--config", f"{mod}.cfg", "--out", str(out)],
-        cwd=work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    ).returncode
+        cwd=work, env=env, capture_output=True, encoding="utf-8", errors="replace",
+    )
+    if r.returncode not in (0, 12):  # keep what tlc.py printed, for error_reason
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "tlc.stdout").write_text(r.stdout + r.stderr, encoding="utf-8")
+    return r.returncode
 
 
 def write_prefix(events: list[dict], k: int, path: Path) -> Path:
@@ -171,16 +245,35 @@ def write_prefix(events: list[dict], k: int, path: Path) -> Path:
     return path
 
 
+def error_reason(log: Path) -> str:
+    """One line on why TLC stopped, read before the log is cleaned up."""
+    text = ""
+    for f in (log, log.with_name("tlc.stdout")):
+        try:
+            text += f.read_text(encoding="utf-8", errors="replace") + "\n"
+        except OSError:
+            pass
+    if not text.strip():
+        return "TLC wrote nothing (is Java installed? run doctor.py)"
+    if re.search(r"Cannot find source file for module (Json|IOUtils)", text) or \
+       re.search(r"module (Json|IOUtils)\b.*(not found|could not)", text, re.I):
+        return ("the Json/IOUtils modules are missing: CommunityModules-deps.jar is not in the "
+                "tools dir (run setup_tla.py)")
+    for line in text.splitlines():
+        if re.search(r"error|could not|cannot|unknown operator", line, re.I) and "Errors:" not in line:
+            return line.strip()[:200]
+    return ""
+
+
 def check_one(work: Path, mod: str, trace: Path, scratch: Path) -> dict:
     events = read_trace(trace)
-    if not events:
-        return {"trace": str(trace), "result": "accepted", "steps": 0}
     code = run_tlc(work, mod, trace, scratch / "full")
     if code == 12:
         return {"trace": str(trace), "result": "accepted", "steps": len(events)}
     if code != 0:
         log = scratch / "full" / "tlc.log"
-        return {"trace": str(trace), "result": "error", "exit": code, "log": str(log)}
+        return {"trace": str(trace), "result": "error", "exit": code, "log": str(log),
+                "reason": error_reason(log)}
     # Rejected: find the longest prefix the spec accepts. Prefix 0 always is.
     lo, hi = 0, len(events) - 1
     while lo < hi:
@@ -191,8 +284,9 @@ def check_one(work: Path, mod: str, trace: Path, scratch: Path) -> dict:
         elif c == 0:
             hi = mid - 1
         else:
-            return {"trace": str(trace), "result": "error", "exit": c,
-                    "log": str(scratch / f"p{mid}" / "tlc.log")}
+            log = scratch / f"p{mid}" / "tlc.log"
+            return {"trace": str(trace), "result": "error", "exit": c, "log": str(log),
+                    "reason": error_reason(log)}
     res = {"trace": str(trace), "result": "rejected", "steps": len(events),
            "accepted_prefix": lo, "first_refused": lo + 1, "event": events[lo]}
     if lo > 0:
@@ -201,7 +295,14 @@ def check_one(work: Path, mod: str, trace: Path, scratch: Path) -> dict:
         run_tlc(work, mod, write_prefix(events, lo, scratch / "before.ndjson"), out)
         r = subprocess.run([sys.executable, str(SUMMARIZE), str(out / "tlc.log")],
                            capture_output=True, text=True)
-        res["state_before"] = relabel(r.stdout, events)
+        spec_text = (work / f"{mod.removeprefix('Trace_')}.tla").read_text(encoding="utf-8")
+        params = {}
+        for e in events:
+            try:
+                params[e["action"]] = action_params(spec_text, e["action"])
+            except SetupError:
+                pass
+        res["state_before"] = relabel(r.stdout, events, params)
     return res
 
 
@@ -209,9 +310,10 @@ ROW = re.compile(r"^\| (\d+) \| `([^`]*)` \| (.*) \|$")
 AUX = re.compile(r"(?:^|; )(l_|f_) = (\d+)")
 
 
-def relabel(summary: str, events: list[dict]) -> str:
+def relabel(summary: str, events: list[dict], params: dict[str, list[str]] | None = None) -> str:
     """Turn tlc_summarize's table for the accepted prefix into one row per code step,
     naming the logged action and hiding the trace module's own counters."""
+    params = params or {}
     out = ["| # | Step | Spec state that changed |", "|---|---|---|"]
     for line in summary.splitlines():
         m = ROW.match(line)
@@ -224,7 +326,9 @@ def relabel(summary: str, events: list[dict]) -> str:
             label = "start"
         elif "l_" in aux and int(aux["l_"]) >= 2:
             ev = events[int(aux["l_"]) - 2]
-            args = ", ".join(f"{v}" for v in ev["args"].values())
+            order = params.get(ev["action"], [])
+            keys = [k for k in order if k in ev["args"]] + [k for k in ev["args"] if k not in order]
+            args = ", ".join(f"{ev['args'][k]}" for k in keys)
             label = f"{ev['action']}({args}), logged step {int(aux['l_']) - 1}"
         else:
             label = "unlogged spec step"
@@ -235,31 +339,46 @@ def relabel(summary: str, events: list[dict]) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("config", type=Path, help="trace.json next to the spec")
-    ap.add_argument("traces", type=Path, nargs="+", help="ndjson traces from the trace helper")
+    ap.add_argument("traces", type=Path, nargs="+",
+                    help="ndjson traces from the trace helper, or folders of them (AUSPEX_TRACE_DIR)")
     ap.add_argument("--json", action="store_true", help="print results as JSON")
     ap.add_argument("--keep", type=Path, help="keep the generated module and TLC logs here")
     a = ap.parse_args()
+    try:
+        return run(a)
+    except SetupError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
-    cfg = json.loads(a.config.read_text(encoding="utf-8"))
+
+def run(a) -> int:
+    cfg = load_config(a.config)
     spec = (a.config.parent / cfg["spec"]).resolve()
     if not spec.is_file():
         print(f"spec not found: {spec}", file=sys.stderr)
         return 2
     spec_text = spec.read_text(encoding="utf-8")
     mod = spec.stem
-    traces = [t.resolve() for t in a.traces]
+    traces = []
+    for t in a.traces:
+        if t.is_dir():
+            found = sorted(t.glob("*.ndjson"))
+            if not found:
+                raise SetupError(f"{t}: folder holds no .ndjson traces")
+            traces += [f.resolve() for f in found]
+        else:
+            traces.append(t.resolve())
+    for t in traces:
+        check_names(spec_text, t, read_trace(t))
     actions = sorted({e["action"] for t in traces for e in read_trace(t)})
-    for x in cfg.get("free_actions", []):
-        if not isinstance(x, str):
-            print("free_actions must be TLA+ expressions, as strings", file=sys.stderr)
-            return 2
 
     base = Path(tempfile.mkdtemp(prefix="auspex-trace-")) if not a.keep else a.keep.resolve()
     base.mkdir(parents=True, exist_ok=True)
     work = base / "spec"
     if work.exists():
         shutil.rmtree(work)
-    shutil.copytree(spec.parent, work, ignore=shutil.ignore_patterns(".tlc-out", ".tlc-runs", "*.ndjson"))
+    shutil.copytree(spec.parent, work, ignore=shutil.ignore_patterns(".tlc-out", ".tlc-runs", "*.ndjson",
+                                                                  "evidence", "traces", "req"))
     tmod = f"Trace_{mod}"
     (work / f"{tmod}.tla").write_text(trace_module(mod, spec_text, actions, cfg), encoding="utf-8")
     (work / f"{tmod}.cfg").write_text(trace_cfg(cfg), encoding="utf-8")
@@ -288,6 +407,8 @@ def main() -> int:
                     print("\n".join("           " + ln for ln in r["state_before"].splitlines()))
             else:
                 print(f"[error   ] {name}: TLC exit {r['exit']}; see {r['log'] if a.keep else 'a rerun with --keep DIR'}")
+                if r.get("reason"):
+                    print(f"           {r['reason']}")
     if any(r["result"] == "error" for r in results):
         return 2
     return 1 if any(r["result"] == "rejected" for r in results) else 0

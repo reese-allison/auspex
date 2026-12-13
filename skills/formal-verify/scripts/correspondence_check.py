@@ -8,7 +8,11 @@ and CORRESPONDENCE.md table cells like `path/to/file.ext:10-24`.
 Usage:
     correspondence_check.py formal/ [--root .] [--since <git-ref>] [--json]
 
-Exit codes: 0 all pointers resolve; 1 broken pointers; 2 usage error.
+Exit codes: 0 all pointers resolve; 1 broken pointers, a CORRESPONDENCE.md row whose path
+has no lines yet (`app/x.py:`, as handoff leaves it), or no code pointers at all; 2 usage error.
+
+It only checks that each file exists and the lines are inside it. It doesn't read the code
+there, so a function that changed under the same lines still passes.
 With --since, also lists mapped source files changed since <git-ref> (informational).
 """
 from __future__ import annotations
@@ -20,21 +24,35 @@ import subprocess
 import sys
 from pathlib import Path
 
-TAG = re.compile(r"src:\s*`?([\w./@+-]+\.[A-Za-z0-9]+)(?::(\d+)(?:-(\d+))?)?`?")
-CELL = re.compile(r"`([\w./@+-]+\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?`")
+# Paths may use / or \ (written on Windows); both are read as /.
+TAG = re.compile(r"src:\s*`?([\w./\\@+-]+\.[A-Za-z0-9]+)(?::(\d+)(?:-(\d+))?)?`?")
+CELL = re.compile(r"`([\w./\\@+-]+\.[A-Za-z0-9]+):(\d+)(?:-(\d+))?`")
 MODEL_EXT = {".tla", ".qnt", ".lean", ".md", ".cfg"}
+# A CORRESPONDENCE.md cell left for later: `app/x.py:` with no lines after the colon.
+UNFILLED = re.compile(r"`([\w./\\@+-]+\.[A-Za-z0-9]+):`")
+
+
+def unfilled(formal: Path) -> list[dict]:
+    out = []
+    for f in sorted(formal.rglob("*")):
+        if not f.is_file() or not f.name.upper().startswith("CORRESPONDENCE"):
+            continue
+        for lineno, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            for m in UNFILLED.finditer(line):
+                out.append({"model_file": str(f), "model_line": lineno, "target": m.group(1)})
+    return out
 
 
 def scan(formal: Path):
     for f in sorted(formal.rglob("*")):
         if f.suffix not in MODEL_EXT or not f.is_file() or ".lake" in f.parts:
             continue
-        text = f.read_text(errors="replace")
+        text = f.read_text(encoding="utf-8", errors="replace")
         pats = [TAG] + ([CELL] if f.name.upper().startswith("CORRESPONDENCE") else [])
         for lineno, line in enumerate(text.splitlines(), 1):
             for pat in pats:
                 for m in pat.finditer(line):
-                    path, a, b = m.group(1), m.group(2), m.group(3)
+                    path, a, b = m.group(1).replace("\\", "/"), m.group(2), m.group(3)
                     yield {
                         "model_file": str(f),
                         "model_line": lineno,
@@ -69,10 +87,16 @@ def main() -> int:
         if not p.is_file():
             broken.append({**ref, "problem": "file missing"})
             continue
+        if ref["start"] is not None and (ref["start"] < 1 or ref["end"] < ref["start"]):
+            broken.append({**ref, "problem": "bad line range (lines count from 1, start before end)"})
+            continue
         if ref["end"]:
-            n = sum(1 for _ in p.open(errors="replace"))
+            n = sum(1 for _ in p.open(encoding="utf-8", errors="replace"))
             if ref["end"] > n:
                 broken.append({**ref, "problem": f"line {ref['end']} past end of file ({n} lines)"})
+
+    todo = unfilled(args.formal)
+    code_pointers = len(targets)
 
     changed = []
     if args.since:
@@ -86,16 +110,21 @@ def main() -> int:
             print(f"warning: git diff failed: {e}", file=sys.stderr)
 
     if args.json:
-        print(json.dumps({"pointers": len(seen), "broken": broken, "changed_since": changed}, indent=2))
+        print(json.dumps({"pointers": len(seen), "broken": broken, "unfilled": todo,
+                          "changed_since": changed}, indent=2))
     else:
         print(f"{len(seen)} pointers, {len(targets)} source files, {len(broken)} broken")
         for b in broken:
             print(f"  BROKEN {b['model_file']}:{b['model_line']} -> {b['target']}:{b['start']}-{b['end']} ({b['problem']})")
+        for t in todo:
+            print(f"  NO LINES {t['model_file']}:{t['model_line']} -> {t['target']} (fill in the line range)")
+        if code_pointers == 0:
+            print("  no pointers to code found: nothing was checked")
         if args.since:
             print(f"{len(changed)} mapped files changed since {args.since}")
             for c in changed:
                 print(f"  CHANGED {c}")
-    return 1 if broken else 0
+    return 1 if broken or todo or code_pointers == 0 else 0
 
 
 if __name__ == "__main__":

@@ -52,3 +52,8 @@ In the model, tag each action with its source so the map can be rebuilt:
 
 `../scripts/correspondence_check.py` reads these tags and reports tags whose `file` is
 missing or whose line range falls past the end of the file (a W6 drift signal).
+
+That is all it checks. It doesn't read the code at the lines a tag points to, so a function
+that moved within the file, or was rewritten under the same lines, still passes. Read each
+mapped function once at handoff and on every drift check, and lean on trace validation
+(conform stage) for the claim that the code behaves like the spec.

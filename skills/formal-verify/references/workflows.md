@@ -64,23 +64,43 @@ invariants.
 requirements, a design doc, an RFC, an ADR or a whiteboard protocol.
 
 W3 runs as five stages. Each stage ends in files and one line appended to
-`formal/<concern>/log.md` (date, stage, result). The user approves twice: the property list
-(stage 1) and the handoff (stage 4). Everything else runs without stopping. Run one stage
-at a time with the `/auspex:spec <stage> <concern>` command, or all of them in order.
+`formal/<concern>/log.md`: `<date> <stage>: <what it produced, or why it stopped>` (see
+`examples/lease/formal/lease/log.md`). A decision, and each check round, gets a line of its
+own. The user approves twice: the property list (stage 1) and
+the handoff (stage 4). Everything else runs without stopping. Run one stage at a time with
+the `/auspex:spec <stage> <concern>` command, or all of them in order. When there is no user
+to ask (an unattended or offline run), write the choice you made and why as a `log.md` line
+at each approval stop and carry on. That includes picking one reading of an ambiguous
+requirement: pick the reading that keeps the requirement strongest, say so in `SPEC.md` as an
+open question for the design owner, and log it. Never silently weaken one.
+
+**Layout.** W3 keeps everything for a concern flat in `formal/<concern>/`: `SPEC.md`,
+`log.md`, one spec file `<Spec>.tla` with its properties in it, the configs, `checks.json`,
+`CORRESPONDENCE.md`, `trace.json` and `evidence/` (saved logs). The scripts expect one spec
+file, so W3 does not use the `tla/` folder or a separate `Properties.tla`, and it needs no
+`formal/README.md`. "Frozen" properties means the approved
+property table in `SPEC.md`: the definitions in the spec must keep meaning what the table
+says. `examples/lease/` at the repo root is a worked run.
 
 **Inputs.** Requirement pages: one Markdown file per requirement, named by its ID
-(`REQ-1.md`), each holding the statement and where it came from. A wiki tool can write
-these, or the user can. If there are none, stage 1 writes a minimal page per requirement it
-reads from the design doc (ID, one-sentence statement, `must`/`should`/`may`, source file and
-line) into the folder `checks.json` will name, and marks each one as written by Auspex.
-Auspex never edits requirement pages it did not write.
+(`REQ-1.md`), each holding the statement and where it came from. They live in `req/` at the
+repo root unless the project already keeps them somewhere else; `checks.json` points at that
+folder with `"cites": {"wiki": "<path from checks.json>"}`. A wiki tool can write these, or
+the user can. If there are none, stage 1 writes a minimal page per requirement it reads from
+the design doc, from `assets/REQ.md`: ID, level, source, who wrote it, and a one-sentence
+statement. The level is `must`, `should` or `may` as the source says; a design note that
+states plain facts ("a seat must never", "every job ends", "only one worker") is `must`.
+Mark each page as written by Auspex. Auspex never edits requirement pages it did not write;
+a requirement it finds later (stage 3) gets a new page and a `log.md` line.
 
 1. **Purpose and properties** (`/auspex:spec purpose`). Read the requirement pages and any
    ADRs. Write `formal/<concern>/SPEC.md` from `assets/SPEC.md`:
    - the purpose statement (tlaplus-model step 0),
    - the actors, state, messages and failure assumptions (crash, message loss, duplication,
-     reordering, clock skew, pauses). Wrong failure assumptions are the most common design-spec
-     mistake, so each one is listed as a line the user can strike,
+     reordering, clock skew, pauses, several servers acting at once). Wrong failure
+     assumptions are the most common design-spec mistake, so each one is listed as a line the
+     user can strike, and anything the notes leave out that the model has to decide (for
+     example, that one worker runs one job at a time) as an assumption too,
    - a property table: name, kind (invariant, action property, liveness), plain meaning and
      the requirement IDs it cites,
    - each `must` requirement either covered by a property or listed as out of the spec with
@@ -89,39 +109,80 @@ Auspex never edits requirement pages it did not write.
 
    **Stop for approval.** A wrong property list makes every later check meaningless.
    The approved list is frozen: later stages may not weaken or drop a property without the
-   user's OK, and any such change is recorded in `log.md`.
+   user's OK, and any such change is recorded in `log.md`. Adding a property is always
+   allowed and gets a `log.md` line; add it to `purpose.properties` in `checks.json` too,
+   with a `@cite` naming the requirement or the decision it came from.
 2. **Draft** (`/auspex:spec draft`). Follow the tlaplus-model loop. Action names come from
    requirement verbs (`RequestLease` from REQ-3). Put `\* @cite REQ-n` on or above every
-   property definition. Write the spec, its configs and a first `checks.json` with `cites`
-   pointing at the requirement folder: main checks, a witness for each fault assumption and
-   for the left side of each implication, one hand-written mutant per purpose property, and an
-   unfair mutant for each liveness property. Then add the useful ones from
-   `mutate.py checks`.
-3. **Check** (`/auspex:spec check`). Run `tlc_check.py suite` and `mutate.py run`. On a
-   failure, read `tlc_summarize.py` output, never the raw log. Decide which it is:
-   - a spec mistake (wrong atomicity, missing guard, a variable left unconstrained): fix
+   property definition. Leave out `\* src:` tags: there is no code yet; they go in at
+   conform. Choose variable shapes the code can log later (see "Loggable state"
+   in `tlaplus-model/references/trace-validation.md`): top-level sets, sequences, records and
+   functions over constants work, and so do functions whose domain grows as rows are created
+   (`DOMAIN status`), which is how to model a database table. A set nested inside a function,
+   or a domain the code can't know (`1..MaxHolds`), forces a rework at handoff. Write the spec, its configs and a
+   first `checks.json` with `cites` pointing at the requirement folder:
+   - main checks: a small config with safety and liveness, and a larger safety-only one,
+   - a witness for each fault assumption that is a state the system can reach (a paused
+     worker, a lost message, an expired hold not yet cleaned up) and for the left side of
+     each implication. An assumption that is a fairness claim ("the sweeper eventually
+     runs") has no witness; an unfair mutant checks it instead,
+   - one hand-written mutant per purpose property, and an unfair mutant for each liveness
+     property. A mutant aimed at an action property uses `"expect": "action"`.
+3. **Check** (`/auspex:spec check`). Run `tlc_check.py suite`. On a failure, read
+   `tlc_summarize.py` output, never the raw log. Decide which it is:
+   - a spec mistake (the spec doesn't say what the requirements say: wrong atomicity, a
+     guard the requirements state but the spec left out, a variable left unconstrained): fix
      the spec and re-run,
-   - a design gap (the requirements allow a bad behavior): write it up as an open question in
-     `SPEC.md` with the counterexample in domain words, and stop. Never close a design gap
-     with a quiet spec edit, a new fairness condition or a state constraint.
+   - a design gap (the spec says what the requirements say, and that still allows a bad
+     behavior; a fix needs a guard, a check or a rule the requirements don't mention): write
+     it up as an open question in
+     `SPEC.md` with the counterexample in domain words. Never close a design gap with a quiet
+     spec edit, a new fairness condition or a state constraint. With a user, stop and ask.
+     With no user, or once the user picks a fix: record the fix as a decision in `SPEC.md`
+     and `log.md`, change the design in the spec, add a mutant that reverts exactly that fix
+     (it must fail on the property the gap broke), and re-run.
 
-   Three repair rounds at most, then stop and report what is still failing. A timed-out run
-   is `INCONCLUSIVE` and fails the stage. When the suite passes, fill in the results section
-   of `SPEC.md` in the tlaplus-model report shape, with the bounds.
+   Once every main check passes, run `-coverage 1` once on the main config (`tlc.py` with
+   `-- -coverage 1`, then read `tlc.log`) and treat an action with 0 states generated as a
+   spec mistake. Then run `mutate.py run` on the main config and add the useful mutants from
+   `mutate.py checks` to the suite, each with `targets` set to the property `mutate.py run`
+   showed catching it (earlier, while the spec still fails, every
+   generated mutant fails too and shows nothing). `mutate.py run` exits 1 when some
+   property is never broken by its automatic mutants. That doesn't fail the stage on its own:
+   check that a hand-written suite mutant breaks it, or explain in `SPEC.md` why nothing can
+   (or add the mutant that does). Read every survivor and say in `SPEC.md` whether it is
+   harmless or shows a missing property.
+
+   Three repair rounds at most for spec mistakes, then stop and report what is still
+   failing. Rounds that apply a recorded design decision, or add a property mutation showed
+   was missing, don't count toward the three; log each round either way. A timed-out run is `INCONCLUSIVE` and fails the stage. When the suite passes, fill
+   in the results section of `SPEC.md` in the tlaplus-model report shape, with the bounds.
 4. **Handoff** (`/auspex:spec handoff`). Write `CORRESPONDENCE.md` with each action mapped
    to the function that will own it and each variable to the code state that holds it
-   (paths left blank until the code exists), the trace hook contract (which `step()` call
-   goes where, using `tlaplus-model/assets/trace/python/auspex_trace.py`), a `trace.json`,
-   and seed tests from TLC traces and witnesses. **Stop for approval** before coding starts.
+   (write `app/x.py:` with no lines until the code exists; `correspondence_check.py` flags
+   those as unfilled), the trace hook contract (which `step()` call goes where, using
+   `tlaplus-model/assets/trace/python/auspex_trace.py`), a `trace.json` whose constants
+   include every id the tests will use, and seed tests. Seed tests go in the project's test
+   folder and call the API the handoff names (the functions in `CORRESPONDENCE.md`), so they
+   fail until the code exists. Write one per witness, and one per counterexample from a
+   mutant that reverts a design decision, driving the code through the same steps
+   (`parse_tlc_trace.py` turns a saved suite log into the step list). **Stop for approval** before coding starts.
 5. **Conform** (`/auspex:spec conform`). Once code exists, check that each mapped action
-   calls the trace helper and that `trace.json` sits next to the spec, run the tests with
-   `AUSPEX_TRACE` set, and replay each trace with `trace_check.py`
-   (`tlaplus-model/references/trace-validation.md`). Then run `correspondence_check.py`. A rejected trace names the first step the spec does not
-   allow. Runs in CI too (W5); after that, W6 covers drift.
+   calls the trace helper and that `trace.json` sits next to the spec. Run the tests with
+   `AUSPEX_TRACE_DIR` set to a folder, so each test that calls `auspex_trace.new_trace()`
+   writes its own file (one history per file; see trace-validation.md), and replay the
+   folder with `trace_check.py`. A rejected trace names the first step the spec does not
+   allow. Then fill in the code paths in `CORRESPONDENCE.md`, add a `\* src:` tag above each
+   action in the spec, and run
+   `correspondence_check.py`; it only checks that each pointer's file and lines exist, so
+   also read each mapped function once. Runs in CI too (W5); after that, W6 covers drift.
 
-**Exit:** a spec that passes its suite at stated bounds, a `SPEC.md` the user approved, and
-a handoff package. Coding is not a stage: any coding agent works from the handoff, naming
-the requirement IDs and spec actions each task implements.
+**Exit:** a spec that passes its suite at stated bounds, a `SPEC.md` the user approved with
+its results and decisions, a handoff package, and (after conform) traces from the tests that
+the spec accepts. `SPEC.md` is W3's report: `findings.json` and the Artifact report
+(report-artifact.md) are for bug hunts (W1) and are optional here. Coding is not a stage: any
+coding agent works from the handoff, naming the requirement IDs and spec actions each task
+implements.
 
 ---
 

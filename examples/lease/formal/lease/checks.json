@@ -73,7 +73,7 @@
           "new": "    /\\ token < MaxToken"
         }
       ],
-      "expect": "liveness",
+      "expect": "action",
       "targets": "OneHolder"
     },
     {
@@ -86,7 +86,7 @@
           "new": "/\\ token' = token"
         }
       ],
-      "expect": "liveness",
+      "expect": "action",
       "targets": "TokensIncrease"
     },
     {

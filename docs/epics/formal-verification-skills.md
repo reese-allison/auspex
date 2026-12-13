@@ -70,14 +70,17 @@ is at v0.1.1. It is owned by Opum AI and MIT-licensed; its source is the public 
 through Opum AI's public [opum marketplace](https://github.com/opum-ai/opum-marketplace)
 (see ADR 0006).
 
-Open follow-ups, all found by the evals:
+Open follow-ups, all found by the evals, and where the Auspex fork stands on each:
 
-| Task | Follow-up |
-|---|---|
-| PS-9 | Improve recall on the four missed trigger queries |
-| PS-10 | Grade bug-hunt evidence from files, not only the final message |
-| PS-11 | Make git usable inside `claude plugin eval` runs on macOS |
-| PS-12 | Close the depth gap between plugin-eval and skill-creator runs |
+| Task | Follow-up | In Auspex |
+|---|---|---|
+| PS-9 | Improve recall on the four missed trigger queries | Descriptions tuned for all four; not yet re-measured |
+| PS-10 | Grade bug-hunt evidence from files, not only the final message | Greenfield cases add file checks for SPEC.md, checks.json and CORRESPONDENCE.md; bug-hunt cases unchanged |
+| PS-11 | Make git usable inside `claude plugin eval` runs on macOS | Unchanged |
+| PS-12 | Close the depth gap between plugin-eval and skill-creator runs | Unchanged |
+
+This page records the upstream plan. Auspex (the greenfield fork) tracks its own work in the
+README checklist; its scripts have unit tests under `tests/`.
 
 ## Decisions
 

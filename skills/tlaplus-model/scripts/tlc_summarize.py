@@ -15,6 +15,9 @@ Usage:
   python tlc_summarize.py run.log [--max-steps 20] [--max-value 100] [--hide var1,var2]
   python tlc_summarize.py results.json
 
+Exit code: 0 when the run (or every check) passed, 1 when it found a violation or an error.
+The summary prints either way, so exit 1 is a result, not a crash. 2 when the input is missing.
+
 Standard library only.
 """
 from __future__ import annotations
@@ -63,7 +66,8 @@ def classify(text: str) -> str:
         return "timeout"
     if re.search(r"Parse Error|\*\*\* Errors: [1-9]|Semantic error", text):
         return "parse_error"
-    if re.search(r"Error: (TLC found an error in the configuration|The configuration file)", text):
+    if re.search(r"Error: (TLC found an error in the configuration|The configuration file)"
+                 r"|specified in the configuration file|is not defined in the specification", text):
         return "config_error"
     if "Error:" in text or "Attempted to" in text:
         return "eval_error"
@@ -251,7 +255,7 @@ def summarize_log(text: str, max_steps: int, max_value: int, hide: set[str], tit
             lines.append("No action is enabled in the last state.")
         elif result == "safety":
             lines.append(f"The last state breaks {', '.join(names) or 'the invariant'}.")
-    elif result != "pass" and result not in ("parse_error", "config_error", "eval_error", "error", "timeout"):
+    elif result not in ("pass", "parse_error", "config_error", "eval_error", "error", "timeout", "assumption"):
         lines.append("No counterexample found in this log.")
     return "\n".join(x for x in lines if x is not None)
 
@@ -266,7 +270,7 @@ def summarize_results(doc: dict, max_steps: int, max_value: int, hide: set[str])
         out.append(f"## {r['name']}: expected {r['expect']}, got {r['result']}{note}")
         log = r.get("log_file")
         if log and Path(log).is_file():
-            out.append(summarize_log(Path(log).read_text(errors="replace"), max_steps, max_value, hide))
+            out.append(summarize_log(Path(log).read_text(encoding="utf-8", errors="replace"), max_steps, max_value, hide))
     probs = doc.get("audit_problems") or []
     if probs:
         out.append("")
@@ -284,14 +288,19 @@ def main() -> int:
     ap.add_argument("--max-value", type=int, default=100, help="characters per value before clipping")
     ap.add_argument("--hide", default="", help="comma-separated variables to leave out")
     a = ap.parse_args()
+    for stream in (sys.stdout, sys.stderr):  # a Windows code page may lack a character
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     if not a.input.is_file():
         print(f"error: no such file: {a.input}", file=sys.stderr)
         return 2
-    text = a.input.read_text(errors="replace")
+    text = a.input.read_text(encoding="utf-8", errors="replace")
     # tlc.py prints its own short summary with the path of the full log: read that log.
     m = re.search(r"^LOG:\s+(.+)$", text, re.M)
     if m and Path(m.group(1).strip()).is_file():
-        full = Path(m.group(1).strip()).read_text(errors="replace")
+        full = Path(m.group(1).strip()).read_text(encoding="utf-8", errors="replace")
         code = EXIT_RE.search(text)
         text = full + (f"\n{code.group(0)}\n" if code else "")
     hide = {h for h in a.hide.split(",") if h}

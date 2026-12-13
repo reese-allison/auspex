@@ -50,7 +50,10 @@ EXIT_CLASS = {
     151: "config_error",
 }
 VIOLATIONS = {"assumption", "deadlock", "safety", "liveness", "assert"}
-EXPECT_VALUES = VIOLATIONS | {"pass", "violation"}
+# "action" is for a mutant aimed at an action property ([][A]_v). TLC reports those with the
+# same exit code as a temporal property (13), so it is judged like "liveness".
+EXPECT_VALUES = VIOLATIONS | {"pass", "violation", "action"}
+KINDS = {"main", "witness", "mutant"}
 
 CFG_KEYWORDS = {
     "SPECIFICATION", "INIT", "NEXT", "INVARIANT", "INVARIANTS", "PROPERTY",
@@ -119,6 +122,31 @@ def parse_cfg(text: str) -> dict[str, list[str]]:
     return sections
 
 
+def split_top_level(s: str) -> list[str]:
+    """Split on commas that aren't inside brackets, so {<<1, 2>>, <<3, 4>>} has two items."""
+    parts, depth, cur, i = [], 0, "", 0
+    while i < len(s):
+        two = s[i:i + 2]
+        if two in ("<<", ">>"):  # tuple brackets; a lone > is part of |-> in a record
+            depth += 1 if two == "<<" else -1
+            cur += two
+            i += 2
+            continue
+        c = s[i]
+        if c in "{[(":
+            depth += 1
+        elif c in "}])":
+            depth -= 1
+        if c == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += c
+        i += 1
+    parts.append(cur)
+    return parts
+
+
 def cfg_constants(text: str) -> frozenset[str]:
     """The CONSTANT assignments of a cfg as normalized "Name=value" strings.
 
@@ -138,7 +166,7 @@ def cfg_constants(text: str) -> frozenset[str]:
                 j += 1
             v = "".join(value)
             if v.startswith("{") and v.endswith("}"):
-                items = [x for x in v[1:-1].split(",") if x]
+                items = [x for x in split_top_level(v[1:-1]) if x]
                 v = "{" + ",".join(sorted(items)) + "}"
             out.append(f"{name}{op}{v}")
             i = j
@@ -200,7 +228,9 @@ def run_cmd(cmd: list[str], cwd: Path, timeout: int) -> tuple[int, str]:
 def translate(jar: Path, spec: Path, java_opts: list[str]) -> tuple[bool, str]:
     code, out = run_cmd([JAVA, *java_opts, "-cp", classpath(jar), "pcal.trans", "-nocfg", spec.name],
                         spec.parent, 300)
-    ok = code == 0 and "error" not in out.lower().replace("errors: 0", "")
+    # pcal.trans exits non-zero on failure. Don't search the output for "error": a spec
+    # called ErrorFlow.tla prints "New file ErrorFlow.tla written." when it succeeds.
+    ok = code == 0 and "Unrecoverable error" not in out
     return ok, out
 
 
@@ -242,28 +272,53 @@ def violated_names(out: str) -> list[str]:
 def expectation_met(expect: str, result: str) -> bool:
     if expect == "violation":
         return result in VIOLATIONS
+    if expect == "action":
+        return result == "liveness"
     return expect == result
 
 
 # --------------------------------------------------------------------------- core
+def str_list(value, what: str) -> list[str]:
+    """A list of strings from the manifest. One string alone counts as a list of one."""
+    if isinstance(value, str):
+        return [value]
+    if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+        die(f"error: {what} must be a list of strings")
+    return value
+
+
 class Check:
     def __init__(self, d: dict, idx: int):
+        if not isinstance(d, dict):
+            die(f"error: check {idx} must be a JSON object, not {type(d).__name__}")
         self.raw = d
+        self.idx = idx
         self.name = d.get("name") or f"check-{idx}"
         self.kind = d.get("kind", "main")
+        if self.kind not in KINDS | {"single"}:
+            die(f"error: check '{self.name}': kind must be one of {sorted(KINDS)}, not {self.kind!r}")
         self.expect = d.get("expect", "pass")
         if self.expect not in EXPECT_VALUES:
             die(f"error: check '{self.name}': expect must be one of {sorted(EXPECT_VALUES)}")
         self.cfg = d.get("cfg")
         self.cfg_text = d.get("cfg_text")
-        self.cfg_append = d.get("cfg_append", [])
+        self.cfg_append = str_list(d.get("cfg_append", []), f"check '{self.name}': cfg_append")
         self.mutate = d.get("mutate", [])
+        if not isinstance(self.mutate, list) or not all(
+                isinstance(m, dict) and isinstance(m.get("old"), str) and isinstance(m.get("new"), str)
+                for m in self.mutate):
+            die(f"error: check '{self.name}': mutate must be a list of "
+                '{"old": "...", "new": "..."} objects (with an optional "file")')
         self.targets = d.get("targets")
         self.expect_property = d.get("expect_property")
         self.min_states = d.get("min_distinct_states")
-        self.timeout = int(d.get("timeout", 900))
+        try:
+            self.timeout = int(d.get("timeout", 900))
+        except (TypeError, ValueError):
+            die(f"error: check '{self.name}': timeout must be a whole number of seconds")
         self.deadlock_reason = d.get("deadlock_off_reason")
-        self.extra_args = d.get("tlc_args", [])
+        self.extra_args = str_list(d.get("tlc_args", []), f"check '{self.name}': tlc_args")
+        self.retranslate = False  # set by mutate.py to translate PlusCal for an unmutated run
         if self.cfg is None and self.cfg_text is None:
             die(f"error: check '{self.name}' needs 'cfg' or 'cfg_text'")
         if "-deadlock" in self.extra_args:
@@ -303,7 +358,7 @@ def run_check(check: Check, spec: Path, jar: Path, workers: str, java_opts: list
                         "note": f"mutation text occurs {n} times in {target.name} (must be exactly 1): {m['old']!r}"}
             target.write_text(text.replace(m["old"], m["new"]), encoding="utf-8")
         mutated_spec = work / spec.name
-        if check.mutate and has_pluscal(mutated_spec.read_text(encoding="utf-8")):
+        if (check.mutate or check.retranslate) and has_pluscal(mutated_spec.read_text(encoding="utf-8")):
             ok, out = translate(jar, mutated_spec, java_opts)
             log.append(out)
             if not ok:
@@ -319,7 +374,8 @@ def run_check(check: Check, spec: Path, jar: Path, workers: str, java_opts: list
         log.append(out)
     full_log = "\n".join(log)
     safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", check.name)[:80]
-    log_path = log_dir / f"{safe}.log"
+    # The number keeps two names that differ only in punctuation from sharing a log.
+    log_path = log_dir / f"{getattr(check, 'idx', 0):02d}-{safe}.log"
     log_path.write_text(full_log, encoding="utf-8")
 
     result = classify(code, out)
@@ -327,9 +383,19 @@ def run_check(check: Check, spec: Path, jar: Path, workers: str, java_opts: list
     names = violated_names(out)
     ok = expectation_met(check.expect, result)
     notes = []
-    if ok and check.expect_property and result == "safety" and check.expect_property not in names:
+    # Some older TLC versions don't name a violated temporal property; only judge a
+    # liveness failure by name when TLC gave one.
+    if ok and check.expect_property and check.expect_property not in names \
+            and (result == "safety" or (result == "liveness" and names)):
         ok = False
         notes.append(f"violated {names or 'unknown'}, expected {check.expect_property}")
+    # A mutant's `targets` claims which property catches it. When TLC named what broke and
+    # no target is among the names, the claim is wrong, so the mutant doesn't count for it.
+    tl = target_list(check.targets)
+    if ok and check.kind == "mutant" and tl and not check.expect_property and names \
+            and result in ("safety", "liveness") and not set(tl) & set(names):
+        ok = False
+        notes.append(f"violated {names}, but targets says {tl}: fix targets or the mutant")
     if ok and check.min_states is not None and (states is None or states < check.min_states):
         ok = False
         notes.append(f"only {states} distinct states (< {check.min_states}): model too small to mean much")
@@ -343,6 +409,14 @@ def run_check(check: Check, spec: Path, jar: Path, workers: str, java_opts: list
             "exit_code": code, "ok": ok, "distinct_states": states, "violated": names,
             "targets": check.targets, "cfg_text": cfg_text, "log_file": str(log_path),
             "note": "; ".join(notes)}
+
+
+def target_list(targets) -> list[str]:
+    """`targets` names one property, or a list of them (mutate.py writes a list for fairness
+    mutants; for the rest, copy the property that `mutate.py run` shows catching it)."""
+    if isinstance(targets, str):
+        return [targets]
+    return [t for t in targets if isinstance(t, str)] if isinstance(targets, list) else []
 
 
 def audit(manifest: dict, checks: list[Check], results: list[dict]) -> list[str]:
@@ -365,7 +439,12 @@ def audit(manifest: dict, checks: list[Check], results: list[dict]) -> list[str]
          "no planted-bug mutant: nothing shows the properties can catch a bug")
     need("liveness", any(cfg_names(parse_cfg(r["cfg_text"]), "PROPERTY") for r in passing_main),
          "no passing check includes a PROPERTY: liveness/termination is unchecked")
-    need("passing_main", bool(passing_main), "no check is expected to pass: nothing establishes the real claim")
+    failed_main = [c.name for c in checks if c.kind == "main" and c.expect == "pass" and not by_name[c.name]["ok"]]
+    if failed_main:
+        problems.append(f"main check failed ({', '.join(failed_main)}): fix the spec or the design first; "
+                        "until it passes, the witness and mutant results above don't show much")
+    need("passing_main", bool(passing_main),
+         "no check that should pass did pass: nothing establishes the real claim")
 
     purpose = manifest.get("purpose")
     if not purpose or not purpose.get("statement"):
@@ -376,7 +455,7 @@ def audit(manifest: dict, checks: list[Check], results: list[dict]) -> list[str]
                           + cfg_names(parse_cfg(r["cfg_text"]), "PROPERTY") for r in passing_main)
             need(f"purpose:{prop}", covered,
                  f"purpose property {prop} isn't checked by any passing check")
-            targeted = any(c.kind == "mutant" and c.targets == prop and by_name[c.name]["ok"]
+            targeted = any(c.kind == "mutant" and prop in target_list(c.targets) and by_name[c.name]["ok"]
                            for c in checks)
             need(f"purpose_mutant:{prop}", targeted,
                  f"no caught mutant targets purpose property {prop}")
@@ -388,6 +467,10 @@ def audit(manifest: dict, checks: list[Check], results: list[dict]) -> list[str]
     # one, says nothing about the model the real claim was checked in.
     main_bounds = {cfg_constants(r["cfg_text"]) for r in passing_main}
     for c, r in zip(checks, results):
+        # Skip while a main check fails (that problem is already reported) and for checks
+        # that never ran (a setup error has no cfg to compare).
+        if failed_main or not r.get("cfg_text"):
+            continue
         if c.kind in ("witness", "mutant") and main_bounds:
             need(f"same_bounds:{c.name}", cfg_constants(r.get("cfg_text", "")) in main_bounds,
                  f"'{c.name}' runs with different constants from every passing main check, "
@@ -457,12 +540,17 @@ def print_report(spec: Path, results: list[dict], problems: list[str], waivers: 
         mark = "OK  " if r["ok"] else "FAIL"
         st = r.get("distinct_states")
         st_s = f"{st} states" if st is not None else ""
+        got = r["result"]
+        if got == "liveness" and r["expect"] == "action":
+            got = "action"  # TLC's exit code is the same for both; show what was asked for
         print(f"[{mark}] {r['name']:<{w}}  kind={r['kind']:<8} expect={r['expect']:<9} "
-              f"got={r['result']:<12} {st_s}")
+              f"got={got:<12} {st_s}")
         if r.get("violated"):
             print(f"        violated: {', '.join(r['violated'])}")
         if r.get("note"):
             print(f"        -> {r['note']}")
+        if not r["ok"] and r.get("log_file"):
+            print(f"        log: {r['log_file']}")
     if waivers:
         print("\nWaivers (report these to the user):")
         for k, v in waivers.items():
@@ -498,10 +586,44 @@ def prepare(spec: Path, jar: Path, java_opts: list[str], no_translate: bool):
         print(f"Translated PlusCal in {spec.name} (with -nocfg; a {spec.stem}.old backup was written).")
 
 
-def cmd_suite(a) -> int:
-    mpath = Path(a.manifest).resolve()
-    manifest = json.loads(mpath.read_text(encoding="utf-8"))
+def load_manifest(path: str) -> tuple[Path, dict]:
+    mpath = Path(path).resolve()
+    if not mpath.is_file():
+        die(f"error: manifest not found: {mpath}")
+    try:
+        manifest = json.loads(mpath.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        die(f"error: {mpath} is not valid JSON: {e}")
+    if not isinstance(manifest, dict):
+        die(f"error: {mpath} must hold a JSON object with \"spec\" and \"checks\"")
+    if not isinstance(manifest.get("spec"), str) or not manifest["spec"]:
+        die(f"error: {mpath} needs \"spec\": the .tla file, relative to the manifest")
+    if not isinstance(manifest.get("checks", []), list):
+        die(f"error: {mpath}: \"checks\" must be a list")
+    for key in ("waivers", "cites", "purpose"):
+        if manifest.get(key) is not None and not isinstance(manifest[key], dict):
+            die(f"error: {mpath}: \"{key}\" must be a JSON object")
     manifest["_dir"] = str(mpath.parent)
+    return mpath, manifest
+
+
+def check_files(checks: list[Check], spec: Path) -> None:
+    """Stop before running anything if a check names a cfg or mutation file that isn't there."""
+    seen: set[str] = set()
+    for c in checks:
+        if c.name in seen:
+            die(f"error: two checks are named '{c.name}'; give each a different name")
+        seen.add(c.name)
+        if c.cfg_text is None and not (spec.parent / c.cfg).is_file():
+            die(f"error: check '{c.name}': cfg not found: {spec.parent / c.cfg}")
+        for m in c.mutate:
+            target = spec.parent / m.get("file", spec.name)
+            if not target.is_file() or target.suffix not in (".tla", ".cfg"):
+                die(f"error: check '{c.name}': mutation file not found next to the spec: {target}")
+
+
+def cmd_suite(a) -> int:
+    mpath, manifest = load_manifest(a.manifest)
     spec = (mpath.parent / manifest["spec"]).resolve()
     if not spec.is_file():
         die(f"error: spec not found: {spec}")
@@ -510,6 +632,7 @@ def cmd_suite(a) -> int:
     checks = [Check(d, i) for i, d in enumerate(manifest.get("checks", []), 1)]
     if not checks:
         die("error: manifest has no checks")
+    check_files(checks, spec)
     prepare(spec, jar, java_opts, a.no_translate)
     log_dir = make_log_dir(spec, a.log_dir)
     results = []
@@ -528,12 +651,15 @@ def cmd_suite(a) -> int:
 
 def cmd_run(a) -> int:
     spec = Path(a.spec).resolve()
+    if not spec.is_file():
+        die(f"error: spec not found: {spec}")
     jar = find_jar(a.jar, spec.parent)
     java_opts = a.java_opt or []
-    prepare(spec, jar, java_opts, a.no_translate)
     cfg = a.cfg or f"{spec.stem}.cfg"
     check = Check({"name": f"{spec.stem} ({Path(cfg).name})", "kind": "single", "cfg": cfg,
                    "expect": a.expect, "timeout": a.timeout}, 1)
+    check_files([check], spec)
+    prepare(spec, jar, java_opts, a.no_translate)
     log_dir = make_log_dir(spec, a.log_dir)
     r = run_check(check, spec, jar, a.workers, java_opts, log_dir)
     s = parse_cfg(r["cfg_text"])

@@ -191,6 +191,16 @@ fault when faults exist. Record each size in the report.
 {"name": "mutant: no fairness", "kind": "mutant", "cfg": "Spec.cfg",
  "mutate": [{"old": "fair process", "new": "process"}],
  "expect": "liveness", "targets": "Termination"}
+
+{"name": "mutant: status can go backwards", "kind": "mutant", "cfg": "Spec.cfg",
+ "mutate": [{"old": "status' = \"done\"", "new": "status' = \"open\""}],
+ "expect": "action", "targets": "StatusMovesForward"}
 ```
+
+`expect` is one of `pass`, `safety` (an invariant breaks), `action` (an action property such as
+`[][A]_vars` breaks), `liveness` (a temporal property breaks), `deadlock`, `assumption`, `assert`, or
+`violation` (any of those). TLC reports action properties and liveness with the same exit code (13), so `action`
+and `liveness` are judged the same way; use the one that says what you meant, and add
+`expect_property` when the config checks more than one property.
 
 `cfg_append` adds lines to a copy of `cfg`. `cfg_text` replaces the cfg entirely.

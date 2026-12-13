@@ -57,7 +57,8 @@ def main(argv: list[str]) -> int:
     else:
         miss("java", "JDK 11+ (winget install EclipseAdoptium.Temurin.21.JRE / brew install --cask"
                      " temurin / apt install openjdk-21-jre-headless) or setup_tla.py --with-jre")
-    jar = tools / "tla2tools.jar"
+    # The same jar tlc.py uses: $TLA2TOOLS when set, else the one in the tools dir.
+    jar = Path(os.environ["TLA2TOOLS"]) if os.environ.get("TLA2TOOLS") else tools / "tla2tools.jar"
     if jar.is_file():
         ok("tla2tools.jar", str(jar))
     else:

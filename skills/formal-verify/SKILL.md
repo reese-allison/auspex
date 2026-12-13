@@ -1,6 +1,6 @@
 ---
 name: formal-verify
-description: End-to-end formal-methods bug hunting for real codebases in any language — scope a risky concern, model it in TLA+, check it, turn every counterexample into a failing test, fix the code, re-verify, and publish the results as an Artifact report. Use this skill whenever the user wants to find race conditions, lost updates, deadlocks, stale caches, double-applied retries, broken idempotency, message reordering or loss bugs, state-machine violations, dataflow/pipeline loss or duplication, or graph/DAG/scheduler bugs; whenever they say "formally verify", "model check", "prove", "TLA+", "invariant", "spec this out", "is this thread-safe", "can this race", or ask for a concurrency/async/distributed review of a module or PR — even if they never name a formal-methods tool. Also the entry point for keeping specs in CI and detecting spec/code drift. Routes to tlaplus-model and proof-simplify for the tool-specific work.
+description: End-to-end formal-methods bug hunting for real codebases in any language — scope a risky concern, model it in TLA+, check it, turn every counterexample into a failing test, fix the code, re-verify, and publish the results as an Artifact report. Use this skill whenever the user wants to find race conditions, lost updates, deadlocks, stale caches, double-applied retries, broken idempotency, message reordering or loss bugs, state-machine violations, dataflow/pipeline loss or duplication, or graph/DAG/scheduler bugs; whenever they say "formally verify", "model check", "prove", "TLA+", "invariant", "spec this out", "is this thread-safe", "can this race", or ask for a concurrency/async/distributed review of a module or PR — even if they never name a formal-methods tool. Also use it for a design, RFC or design doc with no code yet ("before we build it, can two leaders be active at once?"): it specs, checks and hands off the design. And use it when a limiter, counter or stock level lets more through than it should under load. Also the entry point for keeping specs in CI and detecting spec/code drift. Routes to tlaplus-model and proof-simplify for the tool-specific work.
 ---
 
 # formal-verify
@@ -45,7 +45,8 @@ Each step exists because skipping it is how formal-methods efforts fail in pract
    issue trackers, past fix commits, and API contracts. Cite a source for each
    (`README.md:40`, `#1234`). Split them into *protocol-level* properties (any correct
    implementation must satisfy them) and *code-level* ones. Freeze the protocol-level set
-   in its own file (`Properties.tla`) and do not weaken it later
+   in its own file (`Properties.tla`; in W3, the approved property table in `SPEC.md`) and
+   do not weaken it later
    without the user's explicit OK. Agents that edit their own success criteria "find" no bugs.
 3. **Choose the tool.** Use `references/choosing-tools.md`. Default: TLA+ (TLC) for
    anything with interleavings; Apalache or Quint when bounds must be large; a
@@ -94,7 +95,8 @@ formal/
     SPEC.md                     # greenfield: purpose, assumptions, property table, results (W3)
     log.md                      # greenfield: one line per stage (W3)
     CORRESPONDENCE.md           # model ↔ code map from step 4
-    tla/ Spec.tla Properties.tla MC.cfg MC_live.cfg
+    tla/ Spec.tla Properties.tla MC.cfg MC_live.cfg   # W1, W2
+    <Spec>.tla MC.cfg checks.json trace.json        # W3 keeps one flat spec file here instead
     repro/                      # reproductions kept out of the user's test suite, if asked
     evidence/                   # saved logs for every check the report cites
   reports/                      # local copy of each published report (HTML)
@@ -138,12 +140,14 @@ parent session can publish it.
 
 Run `python3 scripts/doctor.py` (`python` on Windows) to see what is installed. The tool skills carry install scripts:
 `tlaplus-model/scripts/setup_tla.py` (Java 11+, tla2tools.jar, community modules). Ask before installing anything
-system-wide; the scripts default to a project-local or user-cache location.
+system-wide; the scripts default to a project-local or user-cache location. Set `AUSPEX_TOOLS`
+to a folder holding the jars to use that folder instead.
 
 ## Reference files
 
 - `references/workflows.md` — W1–W8 step lists (W7 removed in this fork), entry/exit criteria, hand-offs. W3 is the five greenfield stages.
 - `assets/SPEC.md` — the spec page template for W3. `examples/lease/` at the repo root is a worked run.
+- `assets/REQ.md`: the requirement page template W3 uses when there are no pages yet.
 - `references/choosing-tools.md` — TLA+ vs Apalache vs Quint vs "just write a stress test".
 - `references/correspondence.md` — how to map model ↔ code and keep it current.
 - `references/reproduce-and-fix.md` — trace → deterministic test, per language/runtime.

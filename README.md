@@ -93,6 +93,7 @@ Each step is done when it runs from PowerShell on Windows without WSL2.
 - [x] Rewrite workflow 3 as five greenfield spec stages (purpose, draft, check, handoff, conform) with a `/auspex:spec` command, and run purpose, draft and check on a lease example in `examples/lease/`
 - [x] Handoff, a Python trace helper and `trace_check.py`, which writes the trace harness from the spec and finds the first refused step; the lease example now has code, a correspondence map and two traces (one accepted, one rejected)
 - [x] One greenfield eval case in `evals/`: `seat-holds`, a design note with a planted double-booking gap
+- [x] Review: unit tests for every script (`tests/`, 197 tests), a second greenfield case (`job-retries`, a liveness gap), and fixes from two fresh runs of the five stages
 
 Moved out of Auspex: the `project-wiki` skill and `wiki_lint.py` go to the wiki tool, and
 `specula_import.py` goes to the combining tool.
@@ -107,8 +108,9 @@ skills/proof-simplify/               simplification skill: assets/tla/, referenc
 commands/spec.md                     /auspex:spec <stage> <concern>, one greenfield stage at a time
 examples/lease/                      worked greenfield example: design note, requirement pages, spec, suite, code, traces
 .claude/skills/*                     symlinks to the plugin skills (local development)
-evals/                               eval cases, prompts, five buggy fixtures and one greenfield design note
+evals/                               eval cases, prompts, five buggy fixtures and two greenfield design notes
 scripts/verify_assets.py             re-check every shipped model
+tests/                               unit tests for the scripts (standard library unittest)
 docs/                                upstream design record; see docs/adr/0007 for the fork
 ```
 
@@ -116,6 +118,7 @@ docs/                                upstream design record; see docs/adr/0007 f
 
 ```bash
 python3 scripts/verify_assets.py               # all models behave as documented
+python3 -m unittest discover -s tests          # script tests; set AUSPEX_TOOLS to run the TLC ones
 claude plugin validate .                       # manifest check
 python3 evals/triggers/make_trigger_sets.py    # regenerate trigger sets
 python3 evals/make_cases.py                    # regenerate eval cases

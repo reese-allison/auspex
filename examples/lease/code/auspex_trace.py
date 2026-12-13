@@ -6,9 +6,15 @@ takes effect (inside the lock, after the write commits):
     from auspex_trace import step
     step("Grant", {"w": worker_id}, holder=worker_id, token=new_token)
 
-It does nothing unless the AUSPEX_TRACE environment variable names a file. When it does,
-each call appends one JSON line: {"action": ..., "args": {...}, "vars": {...}}.
-trace_check.py replays those lines against the spec.
+It does nothing unless a trace file is set. Two ways to set one:
+
+- AUSPEX_TRACE=run.ndjson: every step goes to that one file. Fine for one scenario.
+- AUSPEX_TRACE_DIR=traces/: each test starts its own file with new_trace("test_name"),
+  usually from a fixture or setUp. A trace must be one history from the spec's initial
+  state, so a test suite that builds a fresh object per test needs one file per test.
+
+Each call appends one JSON line: {"action": ..., "args": {...}, "vars": {...}}.
+trace_check.py replays those lines against the spec (pass it the folder or the files).
 
 - args are the action's parameters, by the names the spec uses.
 - vars are spec variables the code can see after the step. Leave out what it can't see;
@@ -25,9 +31,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 
 _lock = threading.Lock()
+_current: str | None = None
 
 
 def _plain(value):
@@ -38,12 +46,36 @@ def _plain(value):
     raise TypeError(f"auspex_trace can't write {type(value).__name__}; convert it first")
 
 
+def new_trace(name: str) -> str | None:
+    """Start a fresh trace file named after `name` in AUSPEX_TRACE_DIR.
+
+    Later steps go to that file until the next new_trace(). Returns the path, or None when
+    AUSPEX_TRACE_DIR is not set (then step() falls back to AUSPEX_TRACE).
+    """
+    global _current
+    folder = os.environ.get("AUSPEX_TRACE_DIR")
+    if not folder:
+        _current = None
+        return None
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("._") or "trace"
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, safe + ".ndjson")
+    with _lock:
+        open(path, "w", encoding="utf-8").close()
+        _current = path
+    return path
+
+
+def _path() -> str | None:
+    return _current or os.environ.get("AUSPEX_TRACE") or None
+
+
 def enabled() -> bool:
-    return bool(os.environ.get("AUSPEX_TRACE"))
+    return bool(_path())
 
 
 def step(action: str, args: dict | None = None, **spec_vars) -> None:
-    path = os.environ.get("AUSPEX_TRACE")
+    path = _path()
     if not path:
         return
     line = json.dumps({"action": action, "args": args or {}, "vars": spec_vars},

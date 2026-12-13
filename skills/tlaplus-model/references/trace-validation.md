@@ -68,13 +68,47 @@ stages, `scripts/trace_check.py` writes it from the spec and the traces:
    logs as a string), which variables are logged as lists but are sets in the spec, and which
    spec actions the code can't log (`free_actions`, with a `free_budget` of steps allowed
    between two logged ones).
-3. Run the tests with `AUSPEX_TRACE=run.ndjson`, then
-   `python trace_check.py trace.json run.ndjson`.
+3. Run the tests and replay what they wrote. A trace has to be one history that starts in
+   the spec's initial state, so a test suite that builds a fresh object per test needs one
+   file per test: set `AUSPEX_TRACE_DIR=traces/` and call `auspex_trace.new_trace(name)` at
+   the start of each test (a pytest fixture or `setUp`), then run
+   `python trace_check.py trace.json traces/`. For a single scenario,
+   `AUSPEX_TRACE=run.ndjson` and `python trace_check.py trace.json run.ndjson` is enough.
+
+**Free actions.** An entry in `free_actions` is a TLA+ action expression, so an action with
+parameters is written with its quantifier, exactly as in `Next`:
+`"\\E h \\in HoldIds : Expire(h)"` (JSON needs the doubled backslashes). Set `free_budget` to the
+most unlogged steps that can really happen between two logged ones in your tests: for a
+sweeper that may expire every live hold, that is the most holds a test creates. Too small and
+good traces are rejected; much too large and TLC searches longer and accepts more.
+
+**What free actions hide.** The checker may insert a free action wherever it helps, so a
+guard that depends on one is never tested by traces. If `Expire` is free, a reaper that takes
+back a lease that is still live passes, because the checker slips an `Expire` in first. Cover
+such guards with a unit test, and say so in `CORRESPONDENCE.md`.
+
+**Loggable state.** Plan for this at stage 2. The checker can only compare what the code can
+write as JSON: top-level sets (as sorted lists), sequences, records and functions whose domain
+is a constant the code also knows. For rows created at runtime (a jobs table), use a
+function whose domain is the rows that exist so far, `status \in [DOMAIN status -> ...]`,
+grown with `status' = status @@ (j :> "queued")`; the code logs it as a JSON object with only
+the rows it has. Every id any test uses must be in `trace.json`'s constants, so size those
+for your biggest test, not for the model check. A set nested inside a function, a counter the code never
+keeps, or a domain like `1..MaxHolds` that depends on the bounds can't be logged, so the
+checker either skips it or the spec has to change at handoff.
+
+**Cost.** `trace_check.py` starts TLC once per trace, about a second each before any search,
+plus a binary search over prefixes for each rejected trace. A suite of 70 tests takes a
+minute or two. In CI, replay a chosen set of tests' traces rather than every test on every
+push if that is too slow.
 
 A variable the code leaves out of a step is not checked, so TLC searches every value the spec
 allows. An accepted trace means the run was a legal behavior of the spec. For a rejected one,
 the script finds the longest prefix the spec accepts and prints the first refused step with
 the spec state before it. Exit codes: 0 all accepted, 1 any rejected, 2 setup or TLC error.
+An empty trace, or a step that names an action, argument or variable the spec doesn't have,
+is a setup error, reported before TLC runs: an empty trace shows nothing, and a misspelled
+variable would otherwise go unchecked.
 
 In `examples/lease/`, `code/scenario.py` logs `trace-ok.ndjson` (accepted) and, with
 `LEASE_SKIP_FENCING=1`, `trace-bug.ndjson`, which is rejected at step 9 where the bucket

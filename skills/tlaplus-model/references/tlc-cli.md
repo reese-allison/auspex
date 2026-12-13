@@ -22,7 +22,7 @@ java -cp $CP tlc2.REPL                               # evaluate expressions inte
 | `-dumpTrace json F` | write the counterexample as JSON: `counterexample.action[i] = [[n, state], {name, location, context, parameters}, [n+1, state]]`. Other formats: `tla`, `tlc`, `tlcplain`, `tlcTESpec`, `tlcaction`, `dot` |
 | `-difftrace` | print only the changed variables per state |
 | `-simulate [num=N,file=F,stats=full]` | random behaviors instead of BFS; pair with `-depth N` (default 100) and `-seed` |
-| `-coverage M` | per-action coverage every M minutes; look for actions with 0 distinct states |
+| `-coverage M` | per-action coverage every M minutes; look for an action with 0 states generated. A count of 0 distinct only means every state it made was already seen. `tlc.py` keeps the table in `tlc.log`, not in its summary |
 | `-continue` | keep going after a violation (collect several) |
 | `-dfid N` | depth-first iterative deepening |
 | `-fpmem F`, `-metadir D`, `-checkpoint M`, `-recover D` | memory, state dir, checkpointing |
@@ -102,3 +102,9 @@ values. Define an operator in the spec and name it in the cfg. Overrides use `Op
 
 `--jar`, then `TLA2TOOLS_JAR` or `TLA2TOOLS`, then `tla2tools.jar` next to the spec, then the
 tools dir that `setup_tla.py` installs to, then `~/.tlaplus/tla2tools.jar`.
+
+The tools dir is `$AUSPEX_TOOLS` when it is set (the older `PROOF_SKILLS_TOOLS` also works),
+otherwise `%LOCALAPPDATA%\auspex` on Windows and `$XDG_CACHE_HOME/auspex` or `~/.cache/auspex`
+elsewhere. `tlc.py`, `trace_check.py` and `doctor.py` look there too, for both
+`tla2tools.jar` and `CommunityModules-deps.jar`. Set `AUSPEX_TOOLS` when the jars live
+somewhere else, for example in CI.
