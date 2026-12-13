@@ -129,7 +129,7 @@ def tiny_manifest() -> dict:
         "spec": "Tiny.tla",
         "purpose": {"statement": "x stays within N and keeps coming back to N.",
                     "properties": ["Bounded", "ReachesTop"]},
-        "cites": {"wiki": "req", "map": {}},
+        "cites": {"requirements": "req", "map": {}},
         "waivers": {},
         "checks": [
             {"name": "main", "kind": "main", "cfg": "MC.cfg", "expect": "pass"},
@@ -147,7 +147,7 @@ def tiny_manifest() -> dict:
 
 
 def make_tiny(folder: Path, manifest: dict | None = None) -> Path:
-    """Write Tiny.tla, MC.cfg, a req/ wiki and checks.json into folder; return checks.json."""
+    """Write Tiny.tla, MC.cfg, a req/ folder and checks.json into folder; return checks.json."""
     import json
     write(folder / "Tiny.tla", TINY_SPEC)
     write(folder / "MC.cfg", TINY_CFG)

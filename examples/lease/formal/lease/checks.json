@@ -10,7 +10,7 @@
     ]
   },
   "cites": {
-    "wiki": "../../req",
+    "requirements": "../../req",
     "map": {}
   },
   "waivers": {},

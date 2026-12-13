@@ -238,14 +238,14 @@ class Audit(TempDirCase):
         self.manifest["checks"][0]["cfg_append"] = ["SYMMETRY Perms"]
         self.assertTrue(any("PROPERTY combined with SYMMETRY" in p for p in self.audit()))
 
-    def test_cite_without_wiki_page(self):
+    def test_cite_without_requirement_page(self):
         (self.tmp / "req" / "REQ-2.md").unlink()
         probs = self.audit()
         self.assertEqual(len(probs), 1, probs)
         self.assertIn("ReachesTop cites REQ-2, which has no page in", probs[0])
 
-    def test_wiki_is_not_a_folder(self):
-        self.manifest["cites"]["wiki"] = "nowhere"
+    def test_requirements_is_not_a_folder(self):
+        self.manifest["cites"]["requirements"] = "nowhere"
         self.assertTrue(any("isn't a folder" in p for p in self.audit()))
 
     def test_property_without_cite(self):

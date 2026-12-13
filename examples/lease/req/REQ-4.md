@@ -2,7 +2,7 @@
 id: REQ-4
 level: must
 source: raw/lease-service.md item 4
-written-by: auspex (stage 1); replace with the wiki tool's page when there is one
+written-by: auspex (stage 1)
 ---
 # REQ-4
 

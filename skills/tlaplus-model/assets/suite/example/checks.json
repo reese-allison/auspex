@@ -8,7 +8,7 @@
     ]
   },
   "cites": {
-    "wiki": "wiki",
+    "requirements": "req",
     "map": {
       "Termination": [
         "REQ-2"

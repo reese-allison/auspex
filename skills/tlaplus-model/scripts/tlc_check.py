@@ -204,9 +204,9 @@ def find_cites(spec_text: str, name: str) -> list[str] | None:
     return None
 
 
-def wiki_ids(wiki: Path) -> set[str]:
-    """IDs that have a page in the wiki: the file stem of every Markdown page, upper-cased."""
-    return {p.stem.upper() for p in wiki.rglob("*.md")}
+def requirement_ids(folder: Path) -> set[str]:
+    """IDs that have a requirement page: the file stem of every Markdown file, upper-cased."""
+    return {p.stem.upper() for p in folder.rglob("*.md")}
 
 
 def cfg_names(sections: dict[str, list[str]], key: str) -> list[str]:
@@ -496,8 +496,8 @@ def cite_problems(manifest: dict, checks: list[Check], results: list[dict],
     Every invariant and property that a passing main check relies on (TypeOK aside) and
     every purpose property must carry `\\* @cite REQ-n` (or ADR-n, a raw/ path or a URL)
     next to its definition, or an entry in cites.map for operators the spec can't
-    annotate (such as PlusCal's generated Termination). With cites.wiki set, every ID
-    must have a page in that wiki.
+    annotate (such as PlusCal's generated Termination). With cites.requirements set,
+    every ID must have a page (REQ-1.md) in that folder.
     """
     conf = manifest.get("cites")
     if not conf:
@@ -511,11 +511,11 @@ def cite_problems(manifest: dict, checks: list[Check], results: list[dict],
     names += (manifest.get("purpose") or {}).get("properties", [])
     names = [n for n in dict.fromkeys(names) if not n.startswith("TypeOK")]
     manual = conf.get("map", {})
-    wiki = (base / conf["wiki"]).resolve() if conf.get("wiki") else None
-    known = wiki_ids(wiki) if wiki and wiki.is_dir() else None
+    reqs = (base / conf["requirements"]).resolve() if conf.get("requirements") else None
+    known = requirement_ids(reqs) if reqs and reqs.is_dir() else None
     problems = []
-    if wiki and known is None:
-        problems.append(f"cites.wiki points at {wiki}, which isn't a folder")
+    if reqs and known is None:
+        problems.append(f"cites.requirements points at {reqs}, which isn't a folder")
     for n in names:
         found = find_cites(spec_text, n)
         cites = list(manual.get(n, [])) + (found or [])
@@ -526,9 +526,9 @@ def cite_problems(manifest: dict, checks: list[Check], results: list[dict],
         need(f"cite:{n}", bool(cites), f"{n} has no @cite: say which requirement or decision it encodes")
         for c in cites:
             if known is not None and ID_FORM.match(c) and c.upper() not in known:
-                problems.append(f"{n} cites {c}, which has no page in {wiki}")
-            elif "/" in c and "://" not in c and wiki is not None and not (wiki.parent / c).exists():
-                problems.append(f"{n} cites {c}, which doesn't exist under {wiki.parent}")
+                problems.append(f"{n} cites {c}, which has no page in {reqs}")
+            elif "/" in c and "://" not in c and reqs is not None and not (reqs.parent / c).exists():
+                problems.append(f"{n} cites {c}, which doesn't exist under {reqs.parent}")
     return problems
 
 

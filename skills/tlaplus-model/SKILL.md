@@ -132,11 +132,11 @@ you checked. A skip needs a waiver with a reason in the manifest, so it shows in
 Add a `cites` section to make every checked property name the requirement it encodes. Each
 invariant and property used by a passing main check (`TypeOK` aside) and each purpose property
 then needs a `\* @cite REQ-1` comment directly above or on its definition. Operators you can't
-annotate, like PlusCal's generated `Termination`, go in `cites.map`. With `cites.wiki` set,
-every ID must have a page (`REQ-1.md`) in that folder:
+annotate, like PlusCal's generated `Termination`, go in `cites.map`. With
+`cites.requirements` set, every ID must have a page (`REQ-1.md`) in that folder:
 
 ```json
-"cites": {"wiki": "../wiki", "map": {"Termination": ["REQ-2"]}}
+"cites": {"requirements": "../../req", "map": {"Termination": ["REQ-2"]}}
 ```
 
 To find properties that catch nothing, plant bugs automatically:

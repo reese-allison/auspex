@@ -85,8 +85,8 @@ says. `examples/lease/` at the repo root is a worked run.
 **Inputs.** Requirement pages: one Markdown file per requirement, named by its ID
 (`REQ-1.md`), each holding the statement and where it came from. They live in `req/` at the
 repo root unless the project already keeps them somewhere else; `checks.json` points at that
-folder with `"cites": {"wiki": "<path from checks.json>"}`. A wiki tool can write these, or
-the user can. If there are none, stage 1 writes a minimal page per requirement it reads from
+folder with `"cites": {"requirements": "<path from checks.json>"}`. The user or any
+other tool can write them. If there are none, stage 1 writes a minimal page per requirement it reads from
 the design doc, from `assets/REQ.md`: ID, level, source, who wrote it, and a one-sentence
 statement. The level is `must`, `should` or `may` as the source says; a design note that
 states plain facts ("a seat must never", "every job ends", "only one worker") is `must`.

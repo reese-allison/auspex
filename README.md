@@ -5,8 +5,8 @@
 Auspex is a set of Claude Code skills for agentic coding on greenfield and brownfield
 projects. It models the risky part of a system in TLA+, checks it with TLC, turns every
 counterexample into a failing test, and keeps the spec and the code in step with trace
-replay and a model-to-code map. It pairs with Specula,
-which writes specs from existing code: Auspex starts from requirements.
+replay and a model-to-code map. Specula writes specs from existing code; Auspex starts
+from requirements.
 
 The name comes from the Roman auspex, who read the signs before anything was built.
 
@@ -78,16 +78,15 @@ checks passed on Dec 12, 2026, both on Linux and from PowerShell on Windows (Pyt
 
 ## Build plan
 
-Auspex is the greenfield spec tool, one of four separate tools. The wiki tool, the
-brownfield tool (Specula as it is, for now) and a tool that combines all three are built
-apart from it, so Auspex only shares plain files with them: a wiki folder of `<ID>.md`
-pages that the cite check reads, and `formal/<concern>/` folders with a `checks.json`.
+Auspex is the greenfield spec tool. It stands alone: it doesn't call, import or read the
+formats of any other tool, including a wiki tool or Specula. Joining tools together is
+the job of a separate service built later, which consumes each tool's output.
 
 Each step is done when it runs from PowerShell on Windows without WSL2.
 
 - [x] Fork, then remove `lean-model`, workflow 7, `.lore/`, `.quest/` and the Lean half of the asset check
 - [x] Port `tlc.sh`, `setup_tla.sh`, `doctor.sh` and `verify-assets.sh` to Python
-- [x] Merge tla-skill into `tlaplus-model`, with a JSON check manifest and its suite checks: property coverage, mutant adequacy, same bounds and the cite check. The cite check finds `@cite` IDs and checks each has a page in the wiki folder the manifest names; the wiki tool checks the pages themselves.
+- [x] Merge tla-skill into `tlaplus-model`, with a JSON check manifest and its suite checks: property coverage, mutant adequacy, same bounds and the cite check. The cite check finds `@cite` IDs and checks each has a page in the requirements folder the manifest names.
 - [x] `mutate.py` (guard, assign, compare and fairness mutants, with a report of which property caught which) and `tlc_summarize.py` (result and first counterexample as a short changed-values table)
 - [x] Run `scripts/verify_assets.py` from PowerShell on Windows: 33 of 33 passed
 - [x] Rewrite workflow 3 as five greenfield spec stages (purpose, draft, check, handoff, conform) with a `/auspex:spec` command, and run purpose, draft and check on a lease example in `examples/lease/`
@@ -95,8 +94,8 @@ Each step is done when it runs from PowerShell on Windows without WSL2.
 - [x] One greenfield eval case in `evals/`: `seat-holds`, a design note with a planted double-booking gap
 - [x] Review: unit tests for every script (`tests/`, 197 tests), a second greenfield case (`job-retries`, a liveness gap), and fixes from two fresh runs of the five stages
 
-Moved out of Auspex: the `project-wiki` skill and `wiki_lint.py` go to the wiki tool, and
-`specula_import.py` goes to the combining tool.
+Removed from Auspex with the fork: the upstream `project-wiki` plans and
+`specula_import.py`. Auspex keeps no wiki or Specula code.
 
 ## Repository layout
 
