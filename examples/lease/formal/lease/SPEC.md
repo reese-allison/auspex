@@ -65,6 +65,19 @@ Requirements left out of the spec, whole or in part, with the reason:
    Because of A1, two workers can each believe they hold the lease (`W_StaleHolder`). The spec
    reads REQ-1 as the server's view and relies on fencing (REQ-5) for safety.
 
+## Survivors
+
+- `Request`: no requirement says when a worker may ask, and a request that is lost (m3) is one nobody made.
+- `guard Grant`: a lease for a worker that didn't ask breaks no requirement.
+- `assign Grant`: a worker that stays on the list (m11) is answered twice. `ended` is a history variable.
+- `guard Refuse`: refusing nobody changes nothing. A server that refuses while the lease is free still meets
+  REQ-3 (open question 2).
+- `Expire`: a term that ends without a holder changes nothing. When the server doesn't clear its record (m17), it
+  hands out fewer leases, never one too many.
+- `Write`: the stricter fencing check (m22) turns away more writes than REQ-5 asks for. `lateWrite` is a history
+  variable that only a witness reads.
+- `Release`: REQ-6 is a `should`, and no property checks it.
+
 ## Results
 
 Purpose: as above.
@@ -78,7 +91,5 @@ write accepted (open question 1).
 Mutants caught: no fencing check -> `WritesInTokenOrder`; grant while held -> `OneHolder`;
 token reused -> `TokensIncrease`; no fairness -> `EveryRequestAnswered`. `mutate.py run`
 planted 30 mutants: 14 caught, 16 survived, and every property was broken by at least one.
-The survivors change requests nobody made, refusals (open question 2), history variables,
-the stricter `>` fencing check, or release, which has no property.
 Not covered: more than 3 workers, grants or writes; renewal; message loss between server
 and bucket; real clocks (time is the `Expire` action).

@@ -32,7 +32,12 @@ not, and 2 when it judged nothing: the unmutated spec fails, the cfg has no such
 there is nothing to mutate. Survivors are listed but don't fail the run. TLC stops at the first
 property it finds broken, so a mutant caught by one property may break others too: for each
 property that no mutant broke, `run` checks the caught mutants again with only that property and
-the type invariants, until one breaks it. Lines that start with "... " tell how far the run is.
+the type invariants, until one breaks it. Lines that start with "... " tell how far the run is,
+and before the first mutant how many there are and about how long they take.
+
+Every verdict is kept in `.tlc-runs/` as it comes. A run that was stopped goes on where it was, and
+`stage.py finish check` takes over what you ran by hand, as long as the behavior, the properties, the
+cfg and the options are the same. --again runs them all anew.
 
 Dropping a guard can leave a model with no end. So each mutant gets 5 times as long as the
 unmutated spec took, and at least 20 seconds; --timeout sets another limit. A mutant that runs
@@ -53,11 +58,14 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kept_runs import Kept, made_by, sha
 from suite_audit import CheckResult
 from suite_manifest import Check, Mutation
+from suite_report import file_digest
 from tla_cfg import TYPE_NAMES, cfg_names, cfg_with_only, checked_names, claims, parse_cfg
 from tla_env import SetupError, add_host_flag, inside, read_spec, read_text, run_script, tolerant_output
-from tlc_check import has_pluscal, make_runner, run_check
+from tla_text import Spec
+from tlc_check import MINUTE, has_pluscal, make_runner, run_check
 
 OPS = ("guard", "assign", "compare", "fairness")
 RESULT_FORMAT = 1  # of --json
@@ -86,6 +94,7 @@ FAIR_FORMULA = re.compile(r"\b[WS]F_[\w<>,\s]*?\(")
 AWAIT = re.compile(r"\b(await|when)\s+(.+?);")
 PLUSCAL_ASSIGN = re.compile(r"(?<![:\w])([A-Za-z_]\w*(?:\[[^\]]*\])?)\s*:=\s*[^;]+(?=;)")
 TLA_ASSIGN = re.compile(r"([A-Za-z_]\w*)'\s*=\s*(.+)$")
+PLUSCAL_LABEL = re.compile(r"^\s*([A-Za-z_]\w*):(?![=:>])")
 NOT_A_GUARD = re.compile(r"^(\\E|\\A|IF|CASE|LET|\\/|/\\)")
 CONTEXT_LINES = 4  # how far up a mutation may reach to find text that occurs once
 
@@ -111,6 +120,7 @@ class Mutant:
     before: str
     after: str
     id: str = ""
+    action: str = ""  # the operator it is in; in PlusCal, the label
 
     def label(self) -> str:
         return f"{self.id} {self.op} line {self.line}: {self.before} -> {self.after}"
@@ -185,6 +195,18 @@ def definitions(lines: list[str]) -> list[tuple[str | None, bool]]:
     actions = {owner for owner, line in zip(owners, lines)
                if owner and re.search(r"\w'|UNCHANGED", code_part(line))}
     return [(owner, owner in actions) for owner in owners]
+
+
+def places(lines: list[str], *, pluscal: bool) -> list[str]:
+    """The action each line belongs to: its operator, or in PlusCal the label above it."""
+    if not pluscal:
+        return [owner or "" for owner in line_owners(lines)]
+    out, label = [], ""
+    for line in lines:
+        m = PLUSCAL_LABEL.match(line)
+        label = m.group(1) if m else "" if PLUSCAL_KEYWORD.match(line) else label
+        out.append(label)
+    return out
 
 
 def first_conjunct(expr: str) -> tuple[str, str]:
@@ -307,6 +329,7 @@ def find_mutants(spec_text: str, cfg_text: str, ops: Sequence[str]) -> list[Muta
     pluscal = has_pluscal(spec_text)
     checked = checked_names(parse_cfg(cfg_text))
     found: dict[tuple[str, str], Mutant] = {}
+    named = places(lines, pluscal=pluscal)
     for i, (text, allowed, (owner, is_action)) in enumerate(
             zip(lines, regions(lines, pluscal=pluscal), definitions(lines))):
         if not allowed or is_protected(owner, checked):
@@ -318,7 +341,8 @@ def find_mutants(spec_text: str, cfg_text: str, ops: Sequence[str]) -> list[Muta
                 new_line = new_code + line.comment
                 edit = make_unique(spec_text, lines, i, new_line)
                 if edit and edit not in found:
-                    found[edit] = Mutant(op, i + 1, *edit, text.strip(), new_line.strip())
+                    found[edit] = Mutant(op, i + 1, *edit, text.strip(), new_line.strip(),
+                                         action=named[i])
     return [replace(m, id=f"m{n}") for n, m in enumerate(found.values(), 1)]
 
 
@@ -331,24 +355,36 @@ class Source:
     cfg: str
     cfg_text: str
     mutants: list[Mutant]
+    ops: Sequence[str] = OPS
+
+    def fingerprint(self, jar: Path, timeout: int | None = None) -> str:
+        """A digest of all that decides how the planted bugs end: the cfg, every definition it names with
+        what that rests on, the options and the tools. A comment, a witness or a word in SPEC.md isn't part
+        of it."""
+        spec = Spec(self.spec)
+        named = sorted({w for w in re.findall(r"\w+", self.cfg_text) if w in spec.defs})
+        # The translation, which is what Spec reads, may be older than the algorithm it was made from.
+        written = [file_digest(m.path) for m in spec.modules.values() if has_pluscal(read_text(m.path))]
+        return sha(json.dumps([self.cfg_text, [[n, spec.digest(n)] for n in named], written, list(self.ops),
+                               timeout, made_by([jar])]))
 
 
-def load(a: argparse.Namespace) -> Source:
-    spec = Path(a.spec).resolve()
+def load(spec: Path, cfg: str | None = None, wanted: str = ",".join(OPS)) -> Source:
+    spec = spec.resolve()
     if not spec.is_file():
         raise SetupError(f"error: spec not found: {spec}")
-    cfg = a.cfg or f"{spec.stem}.cfg"
+    cfg = cfg or f"{spec.stem}.cfg"
     cfg_path = spec.parent / cfg
     cfg_text = read_text(cfg_path) if cfg_path.is_file() else ""
-    ops = [o for o in a.ops.split(",") if o]
+    ops = [o for o in wanted.split(",") if o]
     bad = set(ops) - set(OPS)
     if bad:
         raise SetupError(f"error: unknown operator(s) {sorted(bad)}; choose from {list(OPS)}")
-    return Source(spec, cfg, cfg_text, find_mutants(read_spec(spec), cfg_text, ops))
+    return Source(spec, cfg, cfg_text, find_mutants(read_spec(spec), cfg_text, ops), ops)
 
 
 def cmd_list(a: argparse.Namespace) -> int:
-    mutants = load(a).mutants
+    mutants = load(Path(a.spec), a.cfg, a.ops).mutants
     for m in mutants:
         print(m.label())
     print(f"{len(mutants)} mutants")
@@ -366,7 +402,7 @@ def check_entry(m: Mutant, cfg: str, liveness_props: list[str]) -> dict[str, obj
 
 
 def cmd_checks(a: argparse.Namespace) -> int:
-    source = load(a)
+    source = load(Path(a.spec), a.cfg, a.ops)
     props = cfg_names(parse_cfg(source.cfg_text), "PROPERTY")
     entries = [check_entry(m, source.cfg, props) for m in source.mutants]
     text = json.dumps(entries, indent=2) + "\n"
@@ -406,7 +442,7 @@ class Row:
     def as_json(self) -> dict[str, object]:
         m = self.mutant
         out: dict[str, object] = {
-            "id": m.id, "op": m.op, "line": m.line, "before": m.before, "after": m.after,
+            "id": m.id, "op": m.op, "action": m.action, "line": m.line, "before": m.before, "after": m.after,
             "result": self.result.result, "violated": list(self.result.violated), "status": self.status,
             "log_file": self.result.log_file or None}
         return {**out, "also_breaks": self.also_breaks} if self.also_breaks else out
@@ -425,17 +461,23 @@ class MutationRun:
         self.limit: int = a.timeout or BASELINE_LIMIT
         self.fixed_limit = bool(a.timeout)
         self.runner = make_runner(a, source.spec)
+        self.made_from = source.fingerprint(self.runner.jar, a.timeout)
+        folder = source.spec.parent
+        kept = folder / ".tlc-runs" / f"kept-{source.spec.stem}-{Path(source.cfg).stem}.json"
+        self.kept = Kept(inside(folder, kept), self.made_from, again=a.again)
         self.props = claims(source.cfg_text)
         self.kills: dict[str, list[str]] = {p: [] for p in self.props}
         self.rows: list[Row] = []
 
-    def check(self, name: str, mutant: Mutant | None, cfg_text: str | None = None) -> CheckResult:
-        return run_check(Check(
+    def entry(self, name: str, mutant: Mutant | None, cfg_text: str | None = None) -> Check:
+        return Check(
             name=name, kind="mutant" if mutant else "main", cfg=self.source.cfg, cfg_text=cfg_text,
             mutate=[Mutation(mutant.old, mutant.new)] if mutant else (),
             expect="violation" if mutant else "pass", timeout=self.limit, retranslate=mutant is None,
-            own_edit=True,
-        ), self.source.spec, self.runner)
+            own_edit=True)
+
+    def check(self, name: str, mutant: Mutant | None, cfg_text: str | None = None) -> CheckResult:
+        return run_check(self.entry(name, mutant, cfg_text), self.source.spec, self.runner, self.kept)
 
     def baseline(self) -> None:
         """The unmutated spec must pass first. If it already breaks a property, every mutant
@@ -445,16 +487,30 @@ class MutationRun:
         if b.ok:
             if not self.fixed_limit:
                 self.limit = time_limit(b.seconds)
-            print(f"... each mutant may run for {self.limit} seconds", flush=True)
+            self.announce(b.seconds)
             return
         got = ", ".join(b.violated) or b.result
         raise SetupError(f"the unmutated spec doesn't pass with {self.source.cfg} (got {got}), so mutants "
                          "can't show anything. Fix the spec or cfg first. "
                          f"Log: {b.log_file or self.runner.log_dir}")
 
+    def announce(self, seconds: float) -> None:
+        """How many bugs, and how long that takes when each one runs as long as the unmutated spec. One that
+        is caught ends sooner, and one without an end runs up to the limit."""
+        there = sum(self.kept.find(self.entry("", m)) is not None for m in self.source.mutants)
+        todo = len(self.source.mutants) - there
+        if there:
+            print(f"... {there} of {len(self.source.mutants)} verdicts are there from an earlier run of the "
+                  "same spec; --again runs them anew", flush=True)
+        if todo:
+            print(f"... {todo} mutants to run, one at a time. The unmutated spec took {seconds} seconds, so "
+                  f"about {max(1, round(todo * seconds / MINUTE))} min; each may run for "
+                  f"{self.limit} seconds", flush=True)
+
     def run_mutants(self) -> None:
         for n, m in enumerate(self.source.mutants, 1):
-            print(f"... mutant {n} of {len(self.source.mutants)}: {m.label()}", flush=True)
+            if self.kept.find(self.entry("", m)) is None:
+                print(f"... mutant {n} of {len(self.source.mutants)}: {m.label()}", flush=True)
             r = self.check(f"{m.id}-{m.op}-line{m.line}", m)
             for name in r.violated:
                 self.kills.setdefault(name, []).append(m.id)
@@ -512,14 +568,21 @@ class MutationRun:
                   "property nor finished, so these show nothing. A finite range for every counter and "
                   "sequence in TypeOK stops a mutant that drops a bound; --timeout gives more time.")
 
+    def row(self, r: Row) -> dict[str, object]:
+        """A log in the spec's folder goes by its place there, wherever the run was started."""
+        log, folder = Path(r.result.log_file).resolve(), self.source.spec.parent
+        near = folder in log.parents and r.result.log_file
+        return {**r.as_json(), **({"log_file": log.relative_to(folder).as_posix()} if near else {})}
+
     def as_json(self) -> dict[str, object]:
-        return {"format": RESULT_FORMAT, "spec": self.source.spec.name, "cfg": self.source.cfg,
-                "limit_seconds": self.limit, "mutants": [r.as_json() for r in self.rows], "kills": self.kills,
+        return {"format": RESULT_FORMAT, "made_from": self.made_from, "spec": self.source.spec.name,
+                "cfg": self.source.cfg,
+                "limit_seconds": self.limit, "mutants": [self.row(r) for r in self.rows], "kills": self.kills,
                 "unbroken": self.unbroken(), "timed_out": [r.mutant.id for r in self.with_status("timeout")]}
 
 
 def cmd_run(a: argparse.Namespace) -> int:
-    source = load(a)
+    source = load(Path(a.spec), a.cfg, a.ops)
     if not source.cfg_text:
         raise SetupError(f"error: cfg not found: {source.spec.parent / source.cfg}")
     if not source.mutants:
@@ -562,6 +625,8 @@ def main() -> int:
             p.add_argument("--jar")
             p.add_argument("--log-dir")
             p.add_argument("--json", help="write the results here")
+            p.add_argument("--again", action="store_true", help="run every mutant, also the ones an earlier "
+                           "run of the same spec has a verdict for")
             add_host_flag(p)
             # Every check translates its own copy, so the spec itself is left alone.
             p.set_defaults(no_translate=True, java_opt=None)

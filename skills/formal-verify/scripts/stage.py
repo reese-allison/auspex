@@ -12,6 +12,7 @@
 (assets/stage.schema.json) and one line in log.md. Nobody writes stage.json by hand. When purpose or
 draft was finished before and no longer holds, `finish` of a later stage finishes it again first, and
 stops there if it doesn't pass: `last` in stage.json names the stage the exit code is about.
+`finish check` that was stopped, or waited for a person, goes on where it was when no file changed.
 
 `verify` believes nothing an earlier run left: it drops stage.json's results and evidence/, and runs each
 stage again under --strict. It needs --approved, the file people's decisions are kept in.
@@ -56,6 +57,7 @@ from concern import (
     StageResult,
     question_digest,
 )
+from kept_runs import SUITE_FILE
 from stage_checks import CHECKS, TLA, Run
 from stage_text import explain, list_changes, print_result, print_waiting, summary
 from suite_approved import Approved
@@ -143,16 +145,17 @@ def finish(c: Concern, a: argparse.Namespace) -> int:
         return code
     run = Run(c, a)
     need_earlier_stage(run, a.stage)
-    missing = doctor.missing_tools(doctor.survey(tools_dir()))
+    missing = doctor.what_to_do(doctor.survey(tools_dir()))
     if missing and a.stage != "purpose" and not run.why:
-        raise SetupError(f"not installed: {', '.join(missing)}. Nothing was checked; run doctor.py "
-                         "for how to get them")
+        raise SetupError(f"nothing was checked, because something isn't found. {missing}")
     if not run.why:
         CHECKS[a.stage](run)
     r = result_of(run, a.stage)
     c.doc["concern"], c.doc["last"] = c.dir.name, a.stage
     c.results[a.stage] = r
     c.write_json(c.dir / "stage.json", c.doc)
+    if a.stage == "check" and r["state"] != WAITING:  # it is over: the next one starts from nothing
+        inside(c.dir, c.dir / SUITE_FILE).unlink(missing_ok=True)
     log(c, a.stage, summary(r) + (f". {a.note}" if a.note else ""))
     print_result(c, r)
     return EXIT[r["state"]]
@@ -350,7 +353,7 @@ def add_finish(p: argparse.ArgumentParser) -> None:
                    help="nothing assumed counts: a person has to have approved and answered everything")
     p.add_argument("--note", help="what the stage produced, for log.md")
     p.add_argument("--again", action="store_true",
-                   help="check: plant the bugs again even where nothing they rest on has changed")
+                   help="check: run everything, also what an earlier or stopped run has a verdict for")
     add_running(p)
 
 

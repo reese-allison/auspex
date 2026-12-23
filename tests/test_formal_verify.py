@@ -369,6 +369,15 @@ class Doctor(TempDirCase):
         self.assertRegex(r.stdout, r"ok\s+CommunityModules")
         self.assertEqual(r.stdout.count("not the pinned build"), 2)
 
+    def test_a_jar_a_variable_names(self) -> None:
+        tla, community = write(self.tmp / "a.jar", ""), write(self.tmp / "b.jar", "")
+        r = run(DOCTOR, self.tmp / "tools", env_vars=support.env(
+            TLA2TOOLS_JAR=str(tla), COMMUNITY_MODULES_JAR=str(community)))
+        self.assertRegex(r.stdout, r"ok\s+tla2tools.jar .*a.jar")
+        self.assertRegex(r.stdout, r"ok\s+CommunityModules .*b.jar")
+        r = run(DOCTOR, self.tmp / "tools", env_vars=support.env(TLA2TOOLS_JAR=str(tla)))
+        self.assertRegex(r.stdout, r"miss\s+CommunityModules .*COMMUNITY_MODULES_JAR")
+
     def test_tla2tools_env_is_honoured_like_tlc_py(self) -> None:
         jar = write(self.tmp / "elsewhere" / "tla2tools.jar", "")
         r = run(DOCTOR, self.tmp / "empty", env_vars=support.env(TLA2TOOLS=str(jar)))

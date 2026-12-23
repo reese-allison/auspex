@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "made_from": "sha256:f2374fdfcfcf8b4a9efbf319f6a38c598577507afa1be94b9d1c15e0b4397591",
   "spec": "Lease.tla",
   "cfg": "MC.cfg",
   "limit_seconds": 20,
@@ -7,6 +8,7 @@
     {
       "id": "m1",
       "op": "guard",
+      "action": "Request",
       "line": 45,
       "before": "/\\ owned[w] = 0",
       "after": "/\\ TRUE",
@@ -18,6 +20,7 @@
     {
       "id": "m2",
       "op": "guard",
+      "action": "Request",
       "line": 46,
       "before": "/\\ w \\notin pending",
       "after": "/\\ TRUE",
@@ -29,6 +32,7 @@
     {
       "id": "m3",
       "op": "assign",
+      "action": "Request",
       "line": 47,
       "before": "/\\ pending' = pending \\cup {w}",
       "after": "/\\ pending' = pending",
@@ -40,6 +44,7 @@
     {
       "id": "m4",
       "op": "guard",
+      "action": "Grant",
       "line": 52,
       "before": "/\\ w \\in pending",
       "after": "/\\ TRUE",
@@ -51,6 +56,7 @@
     {
       "id": "m5",
       "op": "guard",
+      "action": "Grant",
       "line": 53,
       "before": "/\\ holder = None",
       "after": "/\\ TRUE",
@@ -64,6 +70,7 @@
     {
       "id": "m6",
       "op": "guard",
+      "action": "Grant",
       "line": 54,
       "before": "/\\ token < MaxToken",
       "after": "/\\ TRUE",
@@ -77,6 +84,7 @@
     {
       "id": "m7",
       "op": "compare",
+      "action": "Grant",
       "line": 54,
       "before": "/\\ token < MaxToken",
       "after": "/\\ token <= MaxToken",
@@ -90,6 +98,7 @@
     {
       "id": "m8",
       "op": "assign",
+      "action": "Grant",
       "line": 55,
       "before": "/\\ holder' = w",
       "after": "/\\ holder' = holder",
@@ -103,6 +112,7 @@
     {
       "id": "m9",
       "op": "assign",
+      "action": "Grant",
       "line": 56,
       "before": "/\\ token' = token + 1",
       "after": "/\\ token' = token",
@@ -116,6 +126,7 @@
     {
       "id": "m10",
       "op": "assign",
+      "action": "Grant",
       "line": 57,
       "before": "/\\ owned' = [owned EXCEPT ![w] = token + 1]",
       "after": "/\\ owned' = owned",
@@ -129,6 +140,7 @@
     {
       "id": "m11",
       "op": "assign",
+      "action": "Grant",
       "line": 58,
       "before": "/\\ pending' = pending \\ {w}",
       "after": "/\\ pending' = pending",
@@ -140,6 +152,7 @@
     {
       "id": "m12",
       "op": "assign",
+      "action": "Grant",
       "line": 59,
       "before": "/\\ ended' = FALSE",
       "after": "/\\ ended' = ended",
@@ -151,6 +164,7 @@
     {
       "id": "m13",
       "op": "guard",
+      "action": "Refuse",
       "line": 64,
       "before": "/\\ w \\in pending",
       "after": "/\\ TRUE",
@@ -162,6 +176,7 @@
     {
       "id": "m14",
       "op": "guard",
+      "action": "Refuse",
       "line": 65,
       "before": "/\\ (holder # None \\/ token = MaxToken)",
       "after": "/\\ TRUE",
@@ -173,6 +188,7 @@
     {
       "id": "m15",
       "op": "assign",
+      "action": "Refuse",
       "line": 66,
       "before": "/\\ pending' = pending \\ {w}",
       "after": "/\\ pending' = pending",
@@ -186,6 +202,7 @@
     {
       "id": "m16",
       "op": "guard",
+      "action": "Expire",
       "line": 71,
       "before": "/\\ holder # None",
       "after": "/\\ TRUE",
@@ -197,6 +214,7 @@
     {
       "id": "m17",
       "op": "assign",
+      "action": "Expire",
       "line": 72,
       "before": "/\\ holder' = None",
       "after": "/\\ holder' = holder",
@@ -208,6 +226,7 @@
     {
       "id": "m18",
       "op": "assign",
+      "action": "Expire",
       "line": 73,
       "before": "/\\ ended' = TRUE",
       "after": "/\\ ended' = ended",
@@ -221,6 +240,7 @@
     {
       "id": "m19",
       "op": "guard",
+      "action": "Write",
       "line": 79,
       "before": "/\\ owned[w] # 0",
       "after": "/\\ TRUE",
@@ -234,6 +254,7 @@
     {
       "id": "m20",
       "op": "guard",
+      "action": "Write",
       "line": 80,
       "before": "/\\ Len(log) < MaxWrites",
       "after": "/\\ TRUE",
@@ -247,6 +268,7 @@
     {
       "id": "m21",
       "op": "compare",
+      "action": "Write",
       "line": 80,
       "before": "/\\ Len(log) < MaxWrites",
       "after": "/\\ Len(log) <= MaxWrites",
@@ -260,6 +282,7 @@
     {
       "id": "m22",
       "op": "compare",
+      "action": "Write",
       "line": 81,
       "before": "/\\ IF owned[w] >= lastToken",
       "after": "/\\ IF owned[w] > lastToken",
@@ -271,6 +294,7 @@
     {
       "id": "m23",
       "op": "assign",
+      "action": "Write",
       "line": 83,
       "before": "/\\ lastToken' = owned[w]",
       "after": "/\\ lastToken' = lastToken",
@@ -284,6 +308,7 @@
     {
       "id": "m24",
       "op": "assign",
+      "action": "Write",
       "line": 84,
       "before": "/\\ lateWrite' = (lateWrite \\/ owned[w] < token)",
       "after": "/\\ lateWrite' = lateWrite",
@@ -295,6 +320,7 @@
     {
       "id": "m25",
       "op": "compare",
+      "action": "Write",
       "line": 84,
       "before": "/\\ lateWrite' = (lateWrite \\/ owned[w] < token)",
       "after": "/\\ lateWrite' = (lateWrite \\/ owned[w] <= token)",
@@ -306,6 +332,7 @@
     {
       "id": "m26",
       "op": "guard",
+      "action": "Release",
       "line": 92,
       "before": "/\\ owned[w] # 0",
       "after": "/\\ TRUE",
@@ -317,6 +344,7 @@
     {
       "id": "m27",
       "op": "assign",
+      "action": "Release",
       "line": 93,
       "before": "/\\ owned' = [owned EXCEPT ![w] = 0]",
       "after": "/\\ owned' = owned",
@@ -328,6 +356,7 @@
     {
       "id": "m28",
       "op": "assign",
+      "action": "Release",
       "line": 94,
       "before": "/\\ holder' = IF holder = w THEN None ELSE holder",
       "after": "/\\ holder' = holder",
@@ -339,6 +368,7 @@
     {
       "id": "m29",
       "op": "assign",
+      "action": "Release",
       "line": 95,
       "before": "/\\ ended' = (ended \\/ holder = w)",
       "after": "/\\ ended' = ended",
@@ -352,6 +382,7 @@
     {
       "id": "m30",
       "op": "fairness",
+      "action": "Fairness",
       "line": 103,
       "before": "Fairness == \\A w \\in Workers : WF_vars(Grant(w) \\/ Refuse(w))",
       "after": "Fairness == \\A w \\in Workers : TRUE",
@@ -390,6 +421,5 @@
     ]
   },
   "unbroken": [],
-  "timed_out": [],
-  "made_from": "sha256:fa4c5e4da623df2f9a2e3616d2894dead008fb4a5f593f6c766a745b3eadeeb0"
+  "timed_out": []
 }

@@ -228,8 +228,13 @@ class Replay(DoorCase):
         self.assertIn("step 2 of 2", r.stdout)
 
     def test_tlc_error_exits_2(self) -> None:
-        # Without `vars` the generated harness doesn't parse.
-        write(self.dir / "Door.tla", DOOR_SPEC.replace("vars == <<state, opens, inside>>", ""))
+        lost = DOOR_SPEC.replace("vars == <<state, opens, inside>>", "")
+        write(self.dir / "Door.tla", lost)
+        r = run(TRACE_CHECK, self.cfg, self.trace("ok.ndjson", OK_TRACE))
+        self.assertExit(r, 2)
+        self.assertIn("Unknown operator: `vars'", r.stderr)
+        # This one parses, but the generated harness doesn't without `vars`.
+        write(self.dir / "Door.tla", lost.replace("[Next]_vars", "[Next]_<<state, opens, inside>>"))
         r = run(TRACE_CHECK, self.cfg, self.trace("ok.ndjson", OK_TRACE))
         self.assertExit(r, 2)
         self.assertIn("[error   ] ok.ndjson: TLC exit", r.stdout)

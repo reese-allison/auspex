@@ -125,6 +125,13 @@ class Manifest:
     cites: Cites | None = None
     jar: str | None = None
     java_opts: Sequence[str] = ()
+    plant_bugs_in: str | None = None
+
+    def bug_model(self) -> Check | None:
+        """The main check mutate.py plants its bugs in: the one the manifest names, else the first that has
+        its config in a file."""
+        return next((c for c in self.checks if c.kind == "main" and c.expect == "pass" and c.cfg
+                     and self.plant_bugs_in in (None, c.name)), None)
 
     def unsafe_settings(self) -> list[str]:
         """Settings in the manifest itself that would run code of its author's choosing."""
@@ -278,11 +285,15 @@ def load_manifest(path: Path) -> Manifest:
         cites=parse_cites(fields, path.parent),
         jar=fields.text("jar"),
         java_opts=fields.texts("java_opts"),
+        plant_bugs_in=fields.text("plant_bugs_in"),
     )
     if not manifest.spec.is_file():
         raise SetupError(f"error: spec not found: {manifest.spec}")
     if not manifest.checks:
         raise SetupError("error: manifest has no checks")
+    if manifest.plant_bugs_in and not manifest.bug_model():
+        raise fields.bad("plant_bugs_in", "the name of a main check that expects a pass and has a \"cfg\" "
+                         f"file, not {manifest.plant_bugs_in!r}")
     check_files(manifest.checks, manifest.spec)
     return manifest
 

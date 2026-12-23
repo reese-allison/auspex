@@ -126,5 +126,7 @@ anyone's. A jar that isn't the pinned build is named in a warning, and `suite --
 
 The tools dir is `$AUSPEX_TOOLS` when it is set (the older `PROOF_SKILLS_TOOLS` also works),
 otherwise `%LOCALAPPDATA%\auspex` on Windows and `$XDG_CACHE_HOME/auspex` or `~/.cache/auspex`
-elsewhere. `CommunityModules-deps.jar` comes from there too. Set `AUSPEX_TOOLS` when the jars live
-somewhere else, for example in CI.
+elsewhere. Set `AUSPEX_TOOLS` when the jars live somewhere else, for example in CI.
+
+`CommunityModules-deps.jar`: `COMMUNITY_MODULES_JAR` when set, else the one beside `tla2tools.jar`, else the
+tools dir.

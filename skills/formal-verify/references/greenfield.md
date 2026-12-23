@@ -32,8 +32,10 @@ person has to decide; 4 (`conform` only) good so far, and part of the design isn
 
 After an edit, run `finish` for the stage you are on. It finishes a stale purpose and draft again first, and
 stops there if one of them fails or needs approval. `finish check` can run for many minutes, and says on stderr
-how far it is: give the call a long time limit, or run it in the background. `--workers N` leaves cores for other work. It plants
-bugs again only when the behavior, a property or the config changed.
+how far it is, and before it plants bugs how many and about how long: give the call a long time limit, or run it
+in the background. What it can refuse without TLC comes first, in seconds. `--workers N` leaves cores for other
+work. When it is stopped, or waits for an approval, the next one goes on where it was, as long as no file changed.
+It plants bugs again only when the behavior, a property or the config changed. `--again` runs everything.
 
 ## Stopping
 
@@ -78,7 +80,8 @@ approval.
 
 Write `SPEC.md` from `<skill>/assets/SPEC.md`:
 
-- The `Requirements:` line names the folder, and each ID, unless the folder is this concern's own.
+- The `Requirements:` line names the folder as seen from this one (`../../req`), and each ID, unless the folder
+  is this concern's own.
 - The actors, state and messages, and each failure assumption (crash, loss, duplication, reordering, clock
   skew, pauses) as a line the user can strike. Wrong ones are the most common mistake in a design spec. Add
   anything the notes leave out that the model must decide.
@@ -103,14 +106,23 @@ state" in `tlaplus-model/references/trace-validation.md`), and give each a finit
 mutant which removes a bound stops. Write `checks.json` from `tlaplus-model/assets/suite/checks.template.json`,
 with:
 
-- a main check with safety and liveness, its config in a file. `mutate.py` plants its bugs in the first one of
-  these, one TLC run for each guard and each update, so keep it under about 10,000 states. Leave one of each
-  fault in it, and give a limit the notes name (3 tries) its real value if you can: a bug about a fault that
-  never happens survives,
+- a main check with safety and liveness, its config in a file. `mutate.py` plants its bugs in the first main
+  check with a `cfg` file, or in the one `"plant_bugs_in": "<name of the check>"` names. That is one TLC run for
+  each guard and each update, so keep it under about 10,000 states. Leave one of each fault in it, and give a
+  limit the notes name (3 tries) its real value if you can: a bug about a fault that never happens survives,
 - a larger safety-only main check,
 - a witness for each fault assumption (a paused worker, a lost message),
 - a mutant per property that changes the behavior and leaves the property alone, and an unfair one per
   liveness property. For an action property use `"expect": "action"`.
+
+*When one of each fault doesn't fit in 10,000 states*, keep the faults and the liveness property, and let the model
+be bigger: planting takes about the time of one run of it for each bug (`mutate.py list` counts them), and has to
+be paid once. If that is too long, allow one fault in all in place of one of each kind, then make the data smaller,
+and write a mutant by hand, against a larger main check, for what no longer happens. Don't plant the bugs in a
+safety-only check to save time: every dropped fairness survives there.
+
+A set that steps are taken for (`\E w \in Workers : Step(w)`) needs two members, whether it is a constant or a
+variable like the open requests. A role may have one (`Old = {s1}`), if its member also acts in a bigger set.
 
 ## 3. Check
 
@@ -127,14 +139,27 @@ raw log, and decide which it is:
 
 When the suite first passes, run
 `python3 <skill>/../tlaplus-model/scripts/mutate.py run formal/<concern>/<Spec>.tla --cfg MC.cfg` yourself and
-read the survivors before `finish`. A property they show is missing costs one run now. After `finish check` it
-costs the whole stage again, and a new approval if the purpose names it. Settle the wording of the assumptions,
+read the survivors before `finish`, which takes over the verdicts of that run as long as the behavior, the
+properties and the config stay the same. A property they show is missing costs one run now. After `finish check`
+it costs the whole stage again, and a new approval if the purpose names it. Settle the wording of the assumptions,
 and whether code can log each action's parameters, before that run too.
 
 Ask for a waiver only when a rule can't apply: put its key and the reason under `waivers` in `checks.json`, and
-a person decides. Say in `SPEC.md` why each surviving mutant is harmless, or add the property it shows is
-missing. A mutant TLC couldn't judge (an evaluation error, or out of time) shows nothing either way. Then fill
-in the results in the report shape of the `tlaplus-model` skill.
+a person decides.
+
+Read each surviving mutant, and add the property it shows is missing, or say in `SPEC.md` under `## Survivors` why
+it is harmless. A bullet names what it speaks for in backticks, then a colon and the reason:
+
+```markdown
+- `Release`, `assign Expire`: no requirement is about releasing.       <!-- an action; a kind in an action -->
+- `/log' = /`: a history variable that only a witness reads.           <!-- a pattern in the changed line -->
+- `m14`: refusing when the lease is free is allowed by REQ-3.          <!-- one bug; its number moves with edits -->
+```
+
+The kinds are `guard`, `assign`, `compare` and `fairness`. `finish` lists each reason with the bugs it covers, and
+how many have none: it passes all the same, so tell the person. One reason for many bugs is only right when it is
+true of each of them. A mutant TLC couldn't judge (an evaluation error, or out of time) shows nothing either way.
+Then fill in the results in the report shape of the `tlaplus-model` skill.
 
 ## 4. Handoff
 

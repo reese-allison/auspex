@@ -1,16 +1,16 @@
 TLC2 Version 2026.03.19.000345 (rev: 30a4862)
-Running breadth-first search Model-Checking with fp 61 and seed -4261656162807884367
+Running breadth-first search Model-Checking with fp 84 and seed 3778752703738213529
 Linting of module TLCExt
 Linting of module _TLCTrace
 Linting of module Lease
-Starting... (2026-12-23 10:58:44)
+Starting... (2026-12-23 13:40:02)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-23 10:58:44.
+Finished computing initial states: 1 distinct state generated at 2026-12-23 13:40:02.
 Model checking completed. No error has been found.
   Estimates of the probability that TLC did not check all reachable states
   because two distinct states had the same fingerprint:
   calculated (optimistic):  val = 1.4E-12
-The coverage statistics at 2026-12-23 10:58:45 (see https://explain.tlapl.us/module-coverage-statistics for how to interpret the following statistics).
+The coverage statistics at 2026-12-23 13:40:03 (see https://explain.tlapl.us/module-coverage-statistics for how to interpret the following statistics).
 <holder line 11, col 11 to line 11, col 16 of module Lease>: 4
 <pending line 14, col 11 to line 14, col 17 of module Lease>: 8
 <lateWrite line 17, col 11 to line 17, col 19 of module Lease>: 2
@@ -20,113 +20,16 @@ The coverage statistics at 2026-12-23 10:58:45 (see https://explain.tlapl.us/mod
 <lastToken line 16, col 11 to line 16, col 19 of module Lease>: 4
 <log line 15, col 11 to line 15, col 13 of module Lease>: 10
 <Init line 33, col 1 to line 33, col 4 of module Lease>: 1:1
-  line 34, col 8 to line 34, col 20 of module Lease: 1
-  line 36, col 16 to line 36, col 36 of module Lease: 1:3
-  |line 36, col 23 to line 36, col 29 of module Lease: 1
-  line 37, col 8 to line 37, col 19 of module Lease: 1:1
-  line 38, col 8 to line 38, col 18 of module Lease: 1
-  line 40, col 8 to line 40, col 24 of module Lease: 1
-  line 41, col 8 to line 41, col 19 of module Lease: 1
-<Request line 44, col 1 to line 44, col 10 of module Lease>: 609:2190
-  line 45, col 8 to line 45, col 19 of module Lease: 10866
-  |line 45, col 8 to line 45, col 15 of module Lease: 8676
-  line 46, col 8 to line 46, col 23 of module Lease: 6570
-  |line 46, col 8 to line 46, col 8 of module Lease: 4380
-  |line 46, col 17 to line 46, col 23 of module Lease: 4380
-  line 47, col 8 to line 47, col 34 of module Lease: 2190
-  |line 47, col 19 to line 47, col 34 of module Lease: 2190
-  ||line 47, col 19 to line 47, col 25 of module Lease: 2190
-  ||line 47, col 32 to line 47, col 34 of module Lease: 2190:3097
-  |||line 47, col 33 to line 47, col 33 of module Lease: 2190
-  line 48, col 8 to line 48, col 75 of module Lease: 2190
-<Grant line 51, col 1 to line 51, col 8 of module Lease>: 362:462
-  line 52, col 8 to line 52, col 20 of module Lease: 9138
-  |line 52, col 8 to line 52, col 8 of module Lease: 8676
-  |line 52, col 14 to line 52, col 20 of module Lease: 8676
-  line 53, col 8 to line 53, col 20 of module Lease: 2652
-  |line 53, col 8 to line 53, col 13 of module Lease: 2190
-  |line 53, col 17 to line 53, col 20 of module Lease: 2190
-  line 54, col 8 to line 54, col 23 of module Lease: 462
-  |line 54, col 8 to line 54, col 12 of module Lease: 1584
-  |line 54, col 16 to line 54, col 23 of module Lease: 1584
-  line 55, col 8 to line 55, col 18 of module Lease: 462
-  line 56, col 8 to line 56, col 25 of module Lease: 462
-  line 57, col 8 to line 57, col 47 of module Lease: 462
-  line 58, col 8 to line 58, col 31 of module Lease: 462
-  line 59, col 8 to line 59, col 21 of module Lease: 462
-  line 60, col 8 to line 60, col 46 of module Lease: 462
+<Request line 44, col 1 to line 44, col 10 of module Lease>: 647:2190
+<Grant line 51, col 1 to line 51, col 8 of module Lease>: 354:462
 <Refuse line 63, col 1 to line 63, col 9 of module Lease>: 0:2136
-  line 64, col 8 to line 64, col 20 of module Lease: 10404
-  |line 64, col 8 to line 64, col 8 of module Lease: 8676
-  |line 64, col 14 to line 64, col 20 of module Lease: 8676
-  line 65, col 9 to line 65, col 21 of module Lease: 2796
-  |line 65, col 9 to line 65, col 14 of module Lease: 2190
-  |line 65, col 18 to line 65, col 21 of module Lease: 2190
-  line 65, col 26 to line 65, col 41 of module Lease: 3720
-  |line 65, col 26 to line 65, col 30 of module Lease: 2190
-  |line 65, col 34 to line 65, col 41 of module Lease: 2190
-  line 66, col 8 to line 66, col 31 of module Lease: 2136
-  line 67, col 8 to line 67, col 75 of module Lease: 2136
-<Expire line 70, col 1 to line 70, col 6 of module Lease>: 912:966
-  line 71, col 8 to line 71, col 20 of module Lease: 3858
-  |line 71, col 8 to line 71, col 13 of module Lease: 2892
-  |line 71, col 17 to line 71, col 20 of module Lease: 2892
-  line 72, col 8 to line 72, col 21 of module Lease: 966
-  line 73, col 8 to line 73, col 20 of module Lease: 966
-  line 74, col 8 to line 74, col 69 of module Lease: 966
-<Write line 78, col 1 to line 78, col 8 of module Lease>: 473:1608
-  line 79, col 8 to line 79, col 19 of module Lease: 10284
-  |line 79, col 8 to line 79, col 15 of module Lease: 8676
-  line 80, col 8 to line 80, col 27 of module Lease: 1608
-  |line 80, col 8 to line 80, col 15 of module Lease: 4296
-  |line 80, col 19 to line 80, col 27 of module Lease: 4296
-  line 81, col 11 to line 81, col 31 of module Lease: 1608
-  line 82, col 18 to line 82, col 45 of module Lease: 1332
-  line 83, col 18 to line 83, col 38 of module Lease: 1332
-  line 84, col 18 to line 84, col 61 of module Lease: 1332
-  |line 84, col 32 to line 84, col 60 of module Lease: 1332
-  ||line 84, col 32 to line 84, col 40 of module Lease: 1332
-  ||line 84, col 45 to line 84, col 60 of module Lease: 900
-  line 85, col 18 to line 85, col 32 of module Lease: 1332
-  line 86, col 18 to line 86, col 49 of module Lease: 276
-  line 87, col 18 to line 87, col 56 of module Lease: 276
-  line 88, col 8 to line 88, col 50 of module Lease: 1608
-<Release line 91, col 1 to line 91, col 10 of module Lease>: 535:4296
-  line 92, col 8 to line 92, col 19 of module Lease: 12972
-  |line 92, col 8 to line 92, col 15 of module Lease: 8676
-  line 93, col 8 to line 93, col 39 of module Lease: 4296
-  line 94, col 8 to line 94, col 52 of module Lease: 4296
-  |line 94, col 18 to line 94, col 52 of module Lease: 4296
-  ||line 94, col 21 to line 94, col 30 of module Lease: 4296
-  ||line 94, col 37 to line 94, col 40 of module Lease: 966
-  ||line 94, col 47 to line 94, col 52 of module Lease: 3330
-  line 95, col 8 to line 95, col 37 of module Lease: 4296
-  |line 95, col 18 to line 95, col 36 of module Lease: 4296
-  ||line 95, col 18 to line 95, col 22 of module Lease: 4296
-  ||line 95, col 27 to line 95, col 36 of module Lease: 1686
-  line 96, col 8 to line 96, col 62 of module Lease: 4296
+<Expire line 70, col 1 to line 70, col 6 of module Lease>: 936:966
+<Write line 78, col 1 to line 78, col 8 of module Lease>: 459:1608
+<Release line 91, col 1 to line 91, col 10 of module Lease>: 495:4296
 <TypeOK line 22, col 1 to line 22, col 6 of module Lease>
-  line 23, col 5 to line 31, col 24 of module Lease: 2892
-  |line 23, col 8 to line 23, col 37 of module Lease: 2892
-  ||line 23, col 8 to line 23, col 13 of module Lease: 2892
-  ||line 23, col 19 to line 23, col 37 of module Lease: 2892
-  |||line 23, col 19 to line 23, col 25 of module Lease: 2892
-  |||line 23, col 32 to line 23, col 37 of module Lease: 2892:5784
-  ||||line 23, col 33 to line 23, col 36 of module Lease: 2892
-  |line 24, col 8 to line 24, col 28 of module Lease: 2892
-  |line 25, col 8 to line 25, col 41 of module Lease: 2892
-  |line 26, col 8 to line 26, col 32 of module Lease: 2892
-  |line 27, col 8 to line 27, col 31 of module Lease: 2892
-  |line 28, col 8 to line 28, col 28 of module Lease: 2892
-  |line 29, col 8 to line 29, col 32 of module Lease: 2892
-  |line 30, col 8 to line 30, col 28 of module Lease: 2892
-  |line 31, col 8 to line 31, col 24 of module Lease: 2892
 <WritesInTokenOrder line 122, col 1 to line 122, col 18 of module Lease>
-  line 123, col 5 to line 123, col 53 of module Lease: 2892
-  |line 123, col 34 to line 123, col 53 of module Lease: 1780
-  |line 123, col 14 to line 123, col 30 of module Lease: 2892
 End of statistics.
 11659 states generated, 2892 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 16.
 The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 5 and the 95th percentile is 3).
-Finished in 01s at (2026-12-23 10:58:45)
+Finished in 01s at (2026-12-23 13:40:03)

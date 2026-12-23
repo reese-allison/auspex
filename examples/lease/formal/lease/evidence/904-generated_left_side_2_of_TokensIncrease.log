@@ -1,12 +1,12 @@
 TLC2 Version 2026.03.19.000345 (rev: 30a4862)
-Running breadth-first search Model-Checking with fp 52 and seed -7485632569121381324
+Running breadth-first search Model-Checking with fp 36 and seed 6474976621139670485
 Linting of module Lease
 Linting of module TLCExt
 Linting of module _TLCTrace
 Linting of module AuspexGenerated
-Starting... (2026-12-23 10:59:01)
+Starting... (2026-12-23 13:40:31)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-23 10:59:01.
+Finished computing initial states: 1 distinct state generated at 2026-12-23 13:40:31.
 Error: Action property AuspexNever is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -39,7 +39,7 @@ State 3: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
 /\ lastToken = 0
 /\ log = <<>>
 
-6 states generated, 6 distinct states found, 1 states left on queue.
+4 states generated, 4 distinct states found, 1 states left on queue.
 The depth of the complete state graph search is 3.
-Finished in 00s at (2026-12-23 10:59:01)
-Trace exploration spec path: ./AuspexGenerated_TTrace_1798023540.tla
+Finished in 01s at (2026-12-23 13:40:31)
+Trace exploration spec path: ./AuspexGenerated_TTrace_1798033230.tla

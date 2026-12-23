@@ -20,7 +20,7 @@ from suite_manifest import Check, Cites, Mutation, load_manifest, parse_check
 from suite_report import file_digest, input_digests
 from tla_cfg import assignments, cfg_constants, cfg_names, split_top
 from tla_env import SetupError
-from tlc_output import TIMEOUT, classify, distinct_states, search_depth
+from tlc_output import TIMEOUT, action_counts, classify, distinct_states, search_depth
 
 CLEAN = "Model checking completed. No error has been found.\n5 states generated, 3 distinct states found\n"
 BOUNDED = "Error: Invariant Bounded is violated.\n5 states generated, 3 distinct states found\n"
@@ -237,6 +237,18 @@ class ManifestRules(TempDirCase):
                      "mutation file not found")
         self.refuses(lambda m: m.update(purpose=[]), "\"purpose\" must be a JSON object")
         self.refuses(lambda m: m.update(cites={"requirements": 1}), "requirements must be a string")
+
+    def test_the_check_bugs_are_planted_in(self) -> None:
+        def second(m: Json) -> None:
+            m["checks"].append({"name": "live", "kind": "main", "cfg": "MC.cfg"})
+        manifest = tiny_manifest()
+        second(manifest)
+        for name, want in ((None, "main"), ("live", "live")):
+            manifest["plant_bugs_in"] = name
+            bugs = load_manifest(make_tiny(self.tmp, manifest)).bug_model()
+            self.assertEqual(bugs.name if bugs else None, want)
+        for name in ("witness top", "nothing"):
+            self.refuses(setting("plant_bugs_in", name), "plant_bugs_in must be the name of a main check")
 
     def test_defaults_and_values(self) -> None:
         got = self.load(lambda m: m["checks"][0].update(timeout="60", min_distinct_states=2))
@@ -483,6 +495,42 @@ class Commands(TempDirCase):
         self.assertFalse(json.loads(out.read_text(encoding="utf-8"))["ok"])
         self.assertEqual(self.main(FakeRunner(self.tmp, 0, CLEAN), "suite", manifest), 0)
 
+    def test_what_needs_no_tlc_is_refused_before_it_runs(self) -> None:
+        m = tiny_manifest()
+        m["checks"] = m["checks"][:1]
+        m["waivers"] = {"witness": "later"}
+        with unittest.mock.patch.object(FakeRunner, "model_check", side_effect=AssertionError("TLC ran")):
+            code = self.main(FakeRunner(self.tmp, 0, CLEAN), "suite", make_tiny(self.tmp, m), "--strict")
+        said = self.stdout.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("... waiver 'witness' isn't approved (later): the suite fails until", said)
+        self.assertIn("no planted bug breaks Bounded", said)
+        self.assertNotIn("no reachability witness", said)  # a waiver was asked for
+        self.assertIn("No check was run", said)
+
+    def test_a_suite_that_was_stopped_goes_on(self) -> None:
+        manifest, answers = make_tiny(self.tmp), [(0, CLEAN), (12, "Error: Invariant W_Top is violated.\n")]
+        args = ("suite", manifest, "--evidence", self.tmp / "evidence", "--resume")
+        stopped = [*answers, KeyboardInterrupt]
+        with unittest.mock.patch.object(FakeRunner, "model_check", side_effect=stopped), \
+                self.assertRaises(KeyboardInterrupt):
+            self.main(FakeRunner(self.tmp / "evidence", 0, ""), *args)
+        self.stdout.truncate(0)
+        rest = [(12, BOUNDED), (13, UNFAIR)]
+        with unittest.mock.patch.object(FakeRunner, "model_check", side_effect=rest):
+            self.assertEqual(self.main(FakeRunner(self.tmp / "evidence", 0, ""), *args), 0)
+        self.assertEqual(self.stdout.getvalue().count("the last run has its verdict"), 2)
+        for change in ("log", "spec"):  # neither a verdict without its log counts, nor one of another spec
+            if change == "log":
+                write(next((self.tmp / "evidence").glob("01-*.log")), CLEAN + "more\n")
+            else:
+                write(self.tmp / "Tiny.tla", TINY_SPEC.replace("x' = 0", "x' = 1"))
+            self.stdout.truncate(0)
+            again = [(0, CLEAN)] if change == "log" else [*answers, *rest]
+            with unittest.mock.patch.object(FakeRunner, "model_check", side_effect=again) as ran:
+                self.assertEqual(self.main(FakeRunner(self.tmp / "evidence", 0, ""), *args), 0)
+            self.assertEqual(ran.call_count, len(again))
+
     def test_a_file_that_changes_during_a_check_and_is_put_back(self) -> None:
         manifest = load_manifest(make_tiny(self.tmp))
         runner, spec = FakeRunner(self.tmp, 0, CLEAN), self.tmp / "Tiny.tla"
@@ -563,6 +611,21 @@ class Commands(TempDirCase):
         path = tc.save_log(Check("a"), log, FakeRunner(self.tmp, 0, ""), self.tmp)
         self.assertEqual(Path(path).read_text(encoding="utf-8"),
                          "Running breadth-first search Model-Checking with fp 6 and seed -3\nDone\n")
+
+    def test_logs_keep_what_somebody_reads(self) -> None:
+        table = ("The coverage statistics at {} (see https://example.org)\n"
+                 "<x line 1, col 1 to line 1, col 2 of module S>: 2\n"
+                 "<Inc line 8, col 1 to line 8, col 3 of module S>: 1:2\n"
+                 "  line 9, col 8 to line 9, col 19 of module S: 3601\n"
+                 "  ||line 9, col 8 to line 9, col 15 of module S: 2980:4\nEnd of statistics.\n")
+        log = f"Starting...\n{table.format('10:01')}Progress(3)\n{table.format('10:02')}Finished\n"
+        path = tc.save_log(Check("a"), log, FakeRunner(self.tmp, 0, ""), self.tmp)
+        got = Path(path).read_text(encoding="utf-8")
+        self.assertEqual(got.splitlines(), [
+            "Starting...", "Progress(3)", "The coverage statistics at 10:02 (see https://example.org)",
+            "<x line 1, col 1 to line 1, col 2 of module S>: 2",
+            "<Inc line 8, col 1 to line 8, col 3 of module S>: 1:2", "End of statistics.", "Finished"])
+        self.assertEqual(action_counts(got), {"Inc": 2})
 
     def test_warnings_for_a_single_run(self) -> None:
         self.assertEqual(tc.cfg_warnings(TINY_CFG), [])

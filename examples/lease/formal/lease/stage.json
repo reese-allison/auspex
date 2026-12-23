@@ -105,10 +105,16 @@
       "state": "passed",
       "auspex": "0.3.0",
       "strict": false,
-      "at": "2026-12-23T10:59:49+00:00",
+      "at": "2026-12-23T13:41:57+00:00",
       "why": [],
       "notes": [
-        "planted bugs nothing caught: m1, m2, m3, m4, m11, m12, m13, m14, m16, m17, m22, m24, m25, m26, m27, m28 (see evidence/mutate.json); SPEC.md must say why each is harmless"
+        "planted bugs nothing caught, `Request`: 3 (m1, m2, m3). SPEC.md says: no requirement says when a worker may ask, and a request that is lost (m3) is one nobody made.",
+        "planted bugs nothing caught, `guard Grant`: 1 (m4). SPEC.md says: a lease for a worker that didn't ask breaks no requirement.",
+        "planted bugs nothing caught, `assign Grant`: 2 (m11, m12). SPEC.md says: a worker that stays on the list (m11) is answered twice. `ended` is a history variable.",
+        "planted bugs nothing caught, `guard Refuse`: 2 (m13, m14). SPEC.md says: refusing nobody changes nothing. A server that refuses while the lease is free still meets REQ-3 (open question 2).",
+        "planted bugs nothing caught, `Expire`: 2 (m16, m17). SPEC.md says: a term that ends without a holder changes nothing. When the server doesn't clear its record (m17), it hands out fewer leases, never one too many.",
+        "planted bugs nothing caught, `Write`: 3 (m22, m24, m25). SPEC.md says: the stricter fencing check (m22) turns away more writes than REQ-5 asks for. `lateWrite` is a history variable that only a witness reads.",
+        "planted bugs nothing caught, `Release`: 3 (m26, m27, m28). SPEC.md says: REQ-6 is a `should`, and no property checks it."
       ],
       "not_built": {
         "code": [],
@@ -123,6 +129,13 @@
       "decisions": [],
       "assumed": [
         "assumptions",
+        "behavior:Spec",
+        "bounds",
+        "definition:EveryRequestAnswered",
+        "definition:OneHolder",
+        "definition:TokensIncrease",
+        "definition:WritesInTokenOrder",
+        "fairness",
         "left_out:REQ-2",
         "left_out:REQ-6",
         "property:EveryRequestAnswered",
@@ -130,7 +143,8 @@
         "property:TokensIncrease",
         "property:WritesInTokenOrder",
         "purpose",
-        "requirements"
+        "requirements",
+        "spec"
       ],
       "commands": [
         {
@@ -141,13 +155,14 @@
             "--strict",
             "--evidence",
             "evidence",
+            "--resume",
             "--workers",
             "2",
             "--approved",
             "./approved.json"
           ],
           "exit": 0,
-          "seconds": 22.5
+          "seconds": 38.2
         },
         {
           "command": [
@@ -164,7 +179,7 @@
             "2"
           ],
           "exit": 0,
-          "seconds": 44.8
+          "seconds": 81.4
         }
       ],
       "inputs": {
@@ -182,23 +197,23 @@
         "checks.json": "sha256:a325e076acb280e931d638c31d7575243a8a33ba04a88f03375859fa50204671"
       },
       "evidence": {
-        "evidence/01-main_2_workers_3_grants_3_writes_all_properties.log": "sha256:4d656c1c473cf248f31f12922a666c1f7ce5ef3b58ee8fd698c791509986a2e9",
-        "evidence/02-main_3_workers_3_grants_2_writes_safety_only.log": "sha256:a2e40fedac3c728c0f6561b08f85212de0f33f1d77a76c1556c676dad67c2a8b",
-        "evidence/03-witness_a_paused_worker_still_believes_it_holds.log": "sha256:8444f5dad70dc01aec9acfa41f921848b4d583dd08c6769301c9d83c0124c568",
-        "evidence/04-witness_writes_from_two_different_grants_reach_t.log": "sha256:025008e8b263c12a67e10f5674dc9506acee7bf8f3f2e8aaca786c77b839256a",
-        "evidence/05-witness_a_write_from_an_expired_lease_is_accepte.log": "sha256:83246179067190848e9b748da67930624c00adf998c833bc6d1fd766ad7948a9",
-        "evidence/06-mutant_bucket_skips_the_fencing_check.log": "sha256:c3e7596a6a9cf63ff458fee695a5e742230f4931510dade26072f74d6ce8304b",
-        "evidence/07-mutant_server_grants_while_the_lease_is_held.log": "sha256:b3cba1e90b1e8dd182ddd42ac9bd43229c9842365ae897bd1e3957cbda7fe182",
-        "evidence/08-mutant_a_grant_reuses_the_last_token.log": "sha256:3518297f144732492eea5d1e6d60445cc424f94f3932541c80b698b9764e0e92",
-        "evidence/09-mutant_server_not_fair_-_a_request_waits_forever.log": "sha256:01804edd08034b22bd4feff2ddc3bbc35024730781a4978ef712ea251e75e701",
-        "evidence/901-generated_left_side_1_of_WritesInTokenOrder.log": "sha256:f177557089b664ba345d11ca30205a30f223a58a88480a6052b581aa25bbf092",
-        "evidence/902-generated_left_side_1_of_OneHolder.log": "sha256:a7118bc71f80676ce58fded1bd8b4506d52c641a05d7b685af821fc4973360b9",
-        "evidence/903-generated_left_side_1_of_TokensIncrease.log": "sha256:62e6e1045940dec772d840f0f7a2c18207cea793f23d6c6020db5098dc30a8e5",
-        "evidence/904-generated_left_side_2_of_TokensIncrease.log": "sha256:4c3c4c601b922afcfabc02b156e3ed662242818efc6d92e6eaaf9073ffaacad9",
-        "evidence/905-generated_left_side_1_of_EveryRequestAnswered.log": "sha256:df79e782a9d4c9e50985af8ec24514b8e26a68bb90bf845bedf9ec16835baca3",
-        "evidence/906-generated_fairness_can_be_met.log": "sha256:550ecce1a8716ded6606dbd0d988d657e0dc8298f0987b2f00c905279b45fe80",
-        "evidence/suite.json": "sha256:2bdd87932fee12a7f9f4325aba468d013da0c5a28d4445d61e55a58beffe703e",
-        "evidence/mutate.json": "sha256:e10ddf75bfd69d5ec00387580f198b7d3b1bed936174442937c22065bc42d2f0"
+        "evidence/01-main_2_workers_3_grants_3_writes_all_properties.log": "sha256:d8c306719f24d1770e6e72448ea3a496c375e7433c5f9bf0bbb3306895dd0a82",
+        "evidence/02-main_3_workers_3_grants_2_writes_safety_only.log": "sha256:4377c0adec1461fc789ae83a68ea9713755d8d9f78f3a89264916036e2f396fe",
+        "evidence/03-witness_a_paused_worker_still_believes_it_holds.log": "sha256:f7106b70a36dd27dd0ac73d11389f920cc228495fd414be6b29355f61a04c42c",
+        "evidence/04-witness_writes_from_two_different_grants_reach_t.log": "sha256:cc7c9c4ec230017008518ff9c91bf660346f1b35b149390d1642a68148a7bab0",
+        "evidence/05-witness_a_write_from_an_expired_lease_is_accepte.log": "sha256:115a85ed8ccfbb0ea23629496552d494f24f2a47e9cdbd0ec510cefdaf3710ac",
+        "evidence/06-mutant_bucket_skips_the_fencing_check.log": "sha256:d53aa44c4ab9ea47a7c730570d1ecca4d9479c8940b38d9ac70b7c0513ad2137",
+        "evidence/07-mutant_server_grants_while_the_lease_is_held.log": "sha256:a81a1a8342d84d258de2385c9cc20a55566cffd74a516b174f1d5da39742650f",
+        "evidence/08-mutant_a_grant_reuses_the_last_token.log": "sha256:c2b23cce6f0ece432a942d4792f826ffd3e10fae3e4251ee6144c239d4926ac8",
+        "evidence/09-mutant_server_not_fair_-_a_request_waits_forever.log": "sha256:ddc8beba04b752aed12dbe66fd66eb79cc5a0d9549859b63f292d668f896cf9a",
+        "evidence/901-generated_left_side_1_of_WritesInTokenOrder.log": "sha256:cb46b4a148cdf4a3059cf8af1f9a0de34f74254078e47f852cd2085593a641ed",
+        "evidence/902-generated_left_side_1_of_OneHolder.log": "sha256:e61fcaa4c8236c6c99d9eec581b7d5e8ba4c5dd004189f7695dad9cc288e8646",
+        "evidence/903-generated_left_side_1_of_TokensIncrease.log": "sha256:6b11a56b1bcb30368af57564ecd390a56299e0265b1d77c0756ef2ccff237f9f",
+        "evidence/904-generated_left_side_2_of_TokensIncrease.log": "sha256:10eed914a8dde0a626064430be7c4bbb266435a594fe4ec1ea09f1c047b140c0",
+        "evidence/905-generated_left_side_1_of_EveryRequestAnswered.log": "sha256:1b99bc6bdbc618d22172504150975a6b35f94c8e837089ed86f4503d03d77b77",
+        "evidence/906-generated_fairness_can_be_met.log": "sha256:4f9907d7d2aae10dff1e27a5e7fbd84345d1f80b0abadd74755eb2ad46a5124b",
+        "evidence/suite.json": "sha256:a132f3af5e5a550033a4b7452717397e42bee269095fc5cce8f33581e43e515c",
+        "evidence/mutate.json": "sha256:7b2a67f683f0054e5f1e4dcd06340103c5cd8b8bd89966134e78733d157f0629"
       }
     },
     "handoff": {
@@ -206,7 +221,7 @@
       "state": "passed",
       "auspex": "0.3.0",
       "strict": false,
-      "at": "2026-12-23T10:59:50+00:00",
+      "at": "2026-12-23T13:41:58+00:00",
       "why": [],
       "notes": [
         "Constants with another value than in checks.json: None = \"none\", MaxToken = 10, MaxWrites = 10"
@@ -252,7 +267,7 @@
             "--handoff"
           ],
           "exit": 0,
-          "seconds": 0.1
+          "seconds": 0.2
         },
         {
           "command": [
@@ -261,7 +276,7 @@
             "--config-only"
           ],
           "exit": 0,
-          "seconds": 0.1
+          "seconds": 0.2
         }
       ],
       "inputs": {
@@ -285,7 +300,7 @@
       "state": "passed",
       "auspex": "0.3.0",
       "strict": false,
-      "at": "2026-12-23T10:59:53+00:00",
+      "at": "2026-12-23T13:42:03+00:00",
       "why": [],
       "notes": [
         "Constants with another value than in checks.json: None = \"none\", MaxToken = 10, MaxWrites = 10. Larger sizes are fine; a switch that turns a rule off is not",
@@ -335,7 +350,7 @@
             "--json"
           ],
           "exit": 0,
-          "seconds": 0.1
+          "seconds": 0.2
         },
         {
           "command": [
@@ -350,7 +365,7 @@
             "code/scenario.py"
           ],
           "exit": 0,
-          "seconds": 2.3
+          "seconds": 4.6
         }
       ],
       "inputs": {
@@ -372,7 +387,7 @@
       "evidence": {
         "evidence/code.json": "sha256:7d13435cb0f32a4930e06de92af1c9ec763aa70cf59fd6d0ec8c22283fb25fec",
         "evidence/traces.json": "sha256:f2c0438c7a930e8d7b3aaef2b96a663a45305adf88854032e0ef5f19d90aed94",
-        "evidence/traces/run.ndjson": "sha256:02516fc49acad55280a21d4239aa346fe31f8941322c12298e3f44e70446cba4"
+        "evidence/traces/run.ndjson": "sha256:854563cb717a5a3211408da8e9cbd8783046a4142774d71bb8f72ff92d548d79"
       }
     }
   },

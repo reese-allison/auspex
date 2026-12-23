@@ -11,8 +11,9 @@ Usage:
 
 The rules in suite_audit.py always apply; a waiver with a reason lets one go. --strict adds
 suite_strict.py: only waivers a person approved, no property that can't fail, no model too
-small to matter. An approved.json beside the manifest is always held to. --evidence keeps the
-logs and suite.json in DIR instead of a dated folder under .tlc-runs/.
+small to matter. What it can refuse without TLC, it refuses before the first run. An approved.json
+beside the manifest is always held to. --evidence keeps the logs and suite.json in DIR instead of a
+dated folder under .tlc-runs/.
 
 Standard library only. Exit status 0 means every expectation held and the audit
 passed. 1 means it didn't. 2 means a usage or setup error, or a crash: nothing was judged.
@@ -21,6 +22,7 @@ Lines that start with "... " tell how far the run is.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -34,9 +36,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from kept_runs import SUITE_FILE, Kept, made_by, sha
 from setup_tla import unpinned
-from suite_approved import Approved, differences, load_approved
-from suite_audit import Audit, CheckResult, Problem, is_claim
+from suite_approved import Approved, Difference, differences, load_approved
+from suite_audit import Audit, CheckResult, Problem, foreseen, is_claim
 from suite_manifest import EXPECT_VALUES, Check, Manifest, check_files, effective_cfg, load_manifest
 from suite_report import SuiteReport, input_digests, tool_info
 from suite_strict import MODULE, Generated, Strict
@@ -84,6 +87,10 @@ NO_REAL_CHECK = {"eval_error", "parse_error", "config_error", "error", "timeout"
 GENERATED_FROM = 900  # numbers above this are checks strict mode wrote itself
 # What names this machine or its settings is left out of a log, which may be kept as evidence.
 MACHINE_LINES = ("Picked up ", "Parsing file ", "Semantic processing of ")
+# What -coverage prints: every minute a table, with a line for each expression. Nothing reads those lines, and
+# they made logs of a megabyte. The lines for each action and variable stay, from the last table.
+TABLE, TABLE_END = "The coverage statistics at ", "End of statistics."
+EXPRESSION = re.compile(r"^ *\|*line \d+, col \d+ to line \d+, col \d+ of module \w+: \d+")
 MACHINE_PART = re.compile(r"^(Running .+?) with \d+ workers? on .*$")
 
 
@@ -247,8 +254,18 @@ def prepare(check: Check, spec: Path, work: Path, cfg_text: str, runner: Runner)
     return printed
 
 
-def run_check(check: Check, spec: Path, runner: Runner) -> CheckResult:
-    """Run one check in a temporary copy of the spec folder and judge the result."""
+def run_check(check: Check, spec: Path, runner: Runner, kept: Kept | None = None) -> CheckResult:
+    """Run one check in a temporary copy of the spec folder and judge the result, unless `kept` has it."""
+    if kept is None:
+        return run_tlc(check, spec, runner)
+    known = kept.find(check)
+    if known is None:
+        known = run_tlc(check, spec, runner)
+        kept.add(known)
+    return known
+
+
+def run_tlc(check: Check, spec: Path, runner: Runner) -> CheckResult:
     began = time.monotonic()
     cfg_text = effective_cfg(check, spec.parent)
     with scratch_dir("tlc_check_") as work:
@@ -277,11 +294,23 @@ def save_log(check: Check, log: str, runner: Runner, work: Path) -> str:
     safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", check.name)[:48].strip("_")
     # The number keeps two names that differ only in punctuation from sharing a log.
     path = runner.log_dir / f"{check.index:02d}-{safe}.log"
-    lines = [MACHINE_PART.sub(r"\1", line) for line in log.replace(str(work), ".").splitlines()]
+    lines = [MACHINE_PART.sub(r"\1", line) for line in without_bulk(log.replace(str(work), ".").splitlines())]
     path.unlink(missing_ok=True)  # it may be a link
     path.write_text("".join(f"{line}\n" for line in lines if not line.startswith(MACHINE_LINES)),
                     encoding="utf-8")
     return str(path)
+
+
+def without_bulk(lines: list[str]) -> list[str]:
+    """The lines of a log, less TLC's count for each expression and all its coverage tables but the last."""
+    tables = [i for i, line in enumerate(lines) if line.startswith(TABLE)]
+    out, skipping = [], False
+    for i, line in enumerate(lines):
+        skipping = skipping or i in tables[:-1]
+        if not skipping and not EXPRESSION.match(line):
+            out.append(line)
+        skipping = skipping and not line.startswith(TABLE_END) and i + 1 not in tables[-1:]
+    return out
 
 
 # --------------------------------------------------------------------------- judging a run
@@ -349,7 +378,7 @@ def print_result(r: CheckResult, width: int) -> None:
         print(f"        log: {r.log_file}")
 
 
-def print_report(spec: Path, results: list[CheckResult], problems: list[str], waivers: dict[str, str],
+def print_report(spec: Path, results: Sequence[CheckResult], problems: list[str], waivers: dict[str, str],
                  log_dir: Path) -> bool:
     print(f"\n=== TLC check suite: {spec.name} ===")
     width = max([len(r.check.name) for r in results] + [10])
@@ -363,6 +392,8 @@ def print_report(spec: Path, results: list[CheckResult], problems: list[str], wa
         print("\nAudit problems:")
         for p in problems:
             print(f"  - {p}")
+    if not results:
+        print("\nNo check was run: this is wrong whatever TLC finds.")
     ok = all(r.ok for r in results) and not problems
     print(f"\nLogs: {log_dir}")
     print("SUITE PASSED: the expectations held. Report what was checked, at which sizes, and what was not."
@@ -374,8 +405,6 @@ def make_log_dir(home: Path, override: str | None, evidence: str | None = None) 
     """`home` is the folder of the suite: what lies in it came with the repo, links too."""
     d = Path(evidence or override or home / ".tlc-runs" / time.strftime("%Y%m%d-%H%M%S"))
     inside(home, d)  # not what it returns: a full path would end up in the evidence, which people commit
-    for old in d.glob("[0-9][0-9]*-*.log") if evidence else ():  # only what an earlier suite run left here
-        old.unlink()
     make_run_folder(d)
     return d
 
@@ -421,8 +450,8 @@ def with_coverage(check: Check) -> Check:
 class GeneratedRuns:
     """Runs the modules strict mode writes: each one extends the spec, in a folder of its own."""
 
-    def __init__(self, spec: Path, runner: Runner) -> None:
-        self.spec, self.runner, self.count = spec, runner, 0
+    def __init__(self, spec: Path, runner: Runner, kept: Kept | None = None) -> None:
+        self.spec, self.runner, self.kept, self.count = spec, runner, kept, 0
 
     def __call__(self, name: str, module: str, cfg_text: str, expect: str) -> CheckResult:
         self.count += 1
@@ -434,14 +463,15 @@ class GeneratedRuns:
                 shutil.copy2(f, work / f.name)
             root = work / f"{MODULE}.tla"
             root.write_text(module, encoding="utf-8")
-            return run_check(check, root, self.runner)
+            return run_check(check, root, self.runner, self.kept)
 
 
-def strict_rules(audit: Audit, approved: Approved | None, runner: Runner, *,
-                 translated: bool) -> tuple[list[Problem], list[Generated]]:
-    strict = Strict(audit, approved, translated=translated,
-                    unpinned=unpinned(map(Path, runner.classpath().split(os.pathsep))))
-    return strict.problems(GeneratedRuns(audit.manifest.spec, runner)), strict.generated
+def refused_before(strict: Strict, frozen: list[Difference]) -> list[Problem]:
+    """What strict mode refuses without running TLC. What waits for a person is said, and doesn't stop the
+    checks."""
+    for message in [p.message for p in strict.waiting()] + [d.message for d in frozen]:
+        print(f"... {message}: the suite fails until a person approves this", flush=True)
+    return strict.before_running()
 
 
 def refuse_unsafe(manifest: Manifest) -> None:
@@ -451,19 +481,36 @@ def refuse_unsafe(manifest: Manifest) -> None:
                          f"Pass {HOST_FLAG} if you trust it.")
 
 
-def run_checks(manifest: Manifest, runner: Runner,
-               inputs: dict[str, str]) -> tuple[list[CheckResult], list[str]]:
+def run_checks(manifest: Manifest, runner: Runner, inputs: dict[str, str],
+               kept: Kept | None = None) -> tuple[list[CheckResult], list[str]]:
     """Run every check. Also gives the ones during which a file of the suite changed, even if it was put
     back later: the runs after that one read something else."""
     results, changed = [], []
     began = time.monotonic()
     for i, c in enumerate(manifest.checks, 1):
         spent = f" ({round(time.monotonic() - began)}s so far)" if i > 1 else ""
+        check = with_coverage(c)
+        spent = " (the last run has its verdict, and no file changed)" if kept and kept.find(check) else spent
         print(f"... check {i} of {len(manifest.checks)}: {c.name}{spent}", flush=True)
-        results.append(run_check(with_coverage(c), manifest.spec, runner))
+        results.append(run_check(check, manifest.spec, runner, kept))
         if input_digests(manifest) != inputs:
             changed.append(c.name)
     return results, changed
+
+
+def kept_verdicts(a: argparse.Namespace, manifest: Manifest, runner: Runner,
+                  inputs: dict[str, str]) -> Kept | None:
+    """With --resume, what a stopped run of this same suite already found. Old logs go, except the ones that
+    belong to it."""
+    home = manifest.path.parent
+    jars = map(Path, runner.classpath().split(os.pathsep))
+    made_from = sha(json.dumps([inputs, made_by(jars), list(runner.java_opts), a.allow_host_access]))
+    kept = Kept(inside(home, home / SUITE_FILE), made_from) if a.resume else None
+    logs = kept.logs() if kept else set()
+    for old in runner.log_dir.glob("[0-9][0-9]*-*.log") if a.evidence else ():
+        if old.resolve() not in logs:
+            old.unlink()
+    return kept
 
 
 def cmd_suite(a: argparse.Namespace) -> int:
@@ -475,29 +522,49 @@ def cmd_suite(a: argparse.Namespace) -> int:
     home = manifest.path.parent
     runner = make_runner(a, manifest.spec, manifest.jar, manifest.java_opts, home)
     out = inside(home, Path(a.json or runner.log_dir / "suite.json")) if a.json or a.evidence else None
-    inputs = input_digests(manifest)
-    results, changed = run_checks(manifest, runner, inputs)
-    audit = Audit(manifest, results)
-    frozen = differences(approved, audit) if approved else []
-    strict: list[Problem] = []
-    generated: list[Generated] = []
-    if a.strict:
-        stale = a.no_translate and has_pluscal(manifest.spec.read_text(encoding="utf-8"))
-        strict, generated = strict_rules(audit, approved, runner, translated=not stale)
-    problems = [p.with_key() for p in strict] if a.strict else audit.problems()
-    problems += [d.message for d in frozen]
-    if changed or input_digests(manifest) != inputs:
-        problems.append("a spec, config or requirement file changed while the suite ran"
-                        + (f" (first during '{changed[0]}')" if changed else "") + ": run it again")
-    report = SuiteReport(audit, a.strict, started, round(time.monotonic() - began, 1),
-                         tool_info(runner.classpath(), results), inputs, problems, approved_path, frozen,
-                         strict, generated)
-    print_report(manifest.spec, results, problems, manifest.waivers, runner.log_dir)
-    if uncited := audit.uncited_requirements():
+    report = judge_suite(a, manifest, runner, approved)
+    report.started, report.approved = started, approved_path
+    report.seconds = round(time.monotonic() - began, 1)
+    print_report(manifest.spec, report.audit.results, report.problems, manifest.waivers, runner.log_dir)
+    if uncited := report.audit.uncited_requirements():
         print(f"note: no checked property cites {', '.join(uncited)}. Fine if this spec isn't about them.")
     if out:
         report.write(out)
     return 0 if report.ok else 1
+
+
+def judge_suite(a: argparse.Namespace, manifest: Manifest, runner: Runner,
+                approved: Approved | None) -> SuiteReport:
+    """Run the checks and hold them to the rules; the strict ones that need no run come first."""
+    inputs = input_digests(manifest)
+    kept = kept_verdicts(a, manifest, runner, inputs)
+
+    def hold(results: list[CheckResult]) -> tuple[Audit, list[Difference], Strict]:
+        audit = Audit(manifest, results)
+        stale = a.no_translate and has_pluscal(manifest.spec.read_text(encoding="utf-8"))
+        return audit, differences(approved, audit) if approved else [], Strict(
+            audit, approved, translated=not stale,
+            unpinned=unpinned(map(Path, runner.classpath().split(os.pathsep))))
+
+    def report(audit: Audit, problems: list[str], frozen: list[Difference], strict: list[Problem],
+               generated: list[Generated]) -> SuiteReport:
+        return SuiteReport(audit, a.strict, "", 0, tool_info(runner.classpath(), audit.results), inputs,
+                           problems, None, frozen, strict, generated)
+
+    if a.strict:
+        _, frozen, strict = hold(foreseen(manifest))
+        refused = refused_before(strict, frozen)
+        if refused:
+            return report(Audit(manifest, []), [p.with_key() for p in refused], [], refused, [])
+    results, changed = run_checks(manifest, runner, inputs, kept)
+    audit, frozen, strict = hold(results)
+    found = strict.problems(GeneratedRuns(manifest.spec, runner, kept)) if a.strict else []
+    problems = [p.with_key() for p in found] if a.strict else audit.problems()
+    problems += [d.message for d in frozen]
+    if changed or input_digests(manifest) != inputs:
+        problems.append("a spec, config or requirement file changed while the suite ran"
+                        + (f" (first during '{changed[0]}')" if changed else "") + ": run it again")
+    return report(audit, problems, frozen, found, strict.generated)
 
 
 def cfg_warnings(cfg_text: str) -> list[str]:
@@ -550,6 +617,8 @@ def main() -> int:
                    "can't fail and models too small to matter (see suite_strict.py)")
     s.add_argument("--approved", help="the approved.json to hold the suite to (default: beside the manifest)")
     s.add_argument("--evidence", metavar="DIR", help="keep logs and suite.json in DIR")
+    s.add_argument("--resume", action="store_true", help="keep each verdict as it comes, and take the ones "
+                   f"{SUITE_FILE.as_posix()} has from a run of the same files that was stopped")
 
     r = sub.add_parser("run", parents=[common], help="run one TLC check")
     r.add_argument("spec")

@@ -1,11 +1,11 @@
 TLC2 Version 2026.03.19.000345 (rev: 30a4862)
-Running breadth-first search Model-Checking with fp 92 and seed -1000520344552368870
+Running breadth-first search Model-Checking with fp 88 and seed -997554796561969816
 Linting of module TLCExt
 Linting of module _TLCTrace
 Linting of module Lease
-Starting... (2026-12-23 10:58:47)
+Starting... (2026-12-23 13:40:07)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-23 10:58:47.
+Finished computing initial states: 1 distinct state generated at 2026-12-23 13:40:08.
 Error: Invariant W_LateWriteAccepted is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -18,9 +18,9 @@ State 1: <Initial predicate>
 /\ lastToken = 0
 /\ log = <<>>
 
-State 2: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
+State 2: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
 /\ holder = None
-/\ pending = {w2}
+/\ pending = {w1}
 /\ lateWrite = FALSE
 /\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
@@ -28,17 +28,17 @@ State 2: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
 /\ lastToken = 0
 /\ log = <<>>
 
-State 3: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
-/\ holder = None
-/\ pending = {w1, w2}
+State 3: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w1
+/\ pending = {}
 /\ lateWrite = FALSE
-/\ owned = (w1 :> 0 @@ w2 :> 0)
-/\ ended = TRUE
-/\ token = 0
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 1
 /\ lastToken = 0
 /\ log = <<>>
 
-State 4: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+State 4: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
 /\ holder = w1
 /\ pending = {w2}
 /\ lateWrite = FALSE
@@ -78,7 +78,7 @@ State 7: <Write(w1) line 79, col 5 to line 88, col 50 of module Lease>
 /\ lastToken = 1
 /\ log = <<1>>
 
-94 states generated, 58 distinct states found, 25 states left on queue.
+115 states generated, 64 distinct states found, 24 states left on queue.
 The depth of the complete state graph search is 7.
-Finished in 00s at (2026-12-23 10:58:47)
-Trace exploration spec path: ./Lease_TTrace_1798023527.tla
+Finished in 01s at (2026-12-23 13:40:08)
+Trace exploration spec path: ./Lease_TTrace_1798033207.tla

@@ -72,6 +72,8 @@ SUMMARY_LINE = re.compile(
 SUMMARY_LINES = 20
 # SANY names every module it loads: `Parsing file /x/M.tla`, with ` (jar:...)` after it for a library module.
 PARSED = re.compile(r"^Parsing file (.+?\.tla)( \(jar:.*\))?\s*$", re.M)
+# SANY ends with 0 when a formula has the wrong level, such as `x''` or a prime in an invariant.
+LEVEL_ERROR = re.compile(r"^\*\*\* Errors: [1-9]", re.M)
 JAVA_FAILED = re.compile(r"^.*(?:UnsupportedClassVersionError|Could not find or load main class).*$", re.M)
 
 
@@ -111,7 +113,7 @@ def find_tla(folder: Path) -> Tla:
         named = [v for v in ("TLA2TOOLS_JAR", "TLA2TOOLS") if os.environ.get(v)]
         where = f"{named[0]} points at" if named else "looked for"
         raise SetupError(f"tla2tools.jar not found ({where} {jar}); run {SETUP}")
-    path = classpath(jar, tools)
+    path = classpath(jar, jar.parent, tools)
     warn_unpinned(path)
     return Tla(java, path, folder)
 
@@ -184,10 +186,10 @@ def parses(tla: Tla, spec: Path, *, allow_host: bool) -> bool:
     """Run SANY. Print only its complaints, not the list of modules it read."""
     code, printed = tla.capture("tla2sany.SANY", spec.name)
     check_loaded(printed, Spec(spec), spec.parent, allow_host=allow_host)
-    if code == 0:
+    if code == 0 and not LEVEL_ERROR.search(printed):
         return True
     for line in printed.splitlines():
-        if not line.startswith(("Parsing file", "Semantic processing", "Picked up ")):
+        if line and not line.startswith(("Parsing file", "Semantic processing", "Linting of", "Picked up ")):
             print(line)
     print("RESULT: parse/semantic error (SANY)")
     return False
