@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "questions": [
+    {
+      "id": "Q1",
+      "stage": "check",
+      "question": "May a worker whose lease ran out still write, as long as the next holder has not written yet?",
+      "story": "Worker 1 gets the lease and pauses. Its term runs out and worker 2 gets the lease. Before worker 2 writes, worker 1 wakes up and writes, and the bucket takes it.",
+      "blocking": false,
+      "choices": [
+        {
+          "id": "a",
+          "text": "Yes. REQ-5 only orders writes by token, and the first write of the next holder shuts the old one out."
+        },
+        {
+          "id": "b",
+          "text": "No. The server tells the bucket about each new grant, and the bucket refuses older tokens from then on."
+        }
+      ],
+      "recommended": "b",
+      "status": "open",
+      "counterexample": "Result: invariant violated: W_LateWriteAccepted\nStates: 92 distinct, depth 8\nCounterexample, 7 states (the first one TLC found):\n| # | Action | Changed |\n|---|---|---|\n| 1 | `Init` | holder = None; pending = {}; lateWrite = FALSE; owned = (w1 :> 0 @@ w2 :> 0); ended = TRUE; token = 0; lastToken = 0; log = <<>> |\n| 2 | `Request(w2)` | pending = {w2} |\n| 3 | `Grant(w2)` | holder = w2; pending = {}; owned[w2] = 1; ended = FALSE; token = 1 |\n| 4 | `Request(w1)` | pending = {w1} |\n| 5 | `Expire` | holder = None; ended = TRUE |\n| 6 | `Grant(w1)` | holder = w1; pending = {}; owned[w1] = 2; ended = FALSE; token = 2 |\n| 7 | `Write(w2)` | lateWrite = TRUE; lastToken = 1; log = <<1>> |\nThe last state breaks W_LateWriteAccepted."
+    }
+  ]
+}

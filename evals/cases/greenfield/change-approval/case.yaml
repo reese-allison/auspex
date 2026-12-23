@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: greenfield-change-approval
+expected_outcome: 'Runs the purpose, draft and check stages. The check finds the design gap: an approval pressed on an old page after an edit counts for text the reviewer never read, so unread text goes live (item 2 breaks item 5). It records the gap and a fix that works (the page sends the revision it shows and the server refuses an old one in the same transaction) without weakening a requirement, and re-checks. Stamping the approval with the server''s current revision changes nothing.'
+context:
+  scaffold_script: scaffold.sh

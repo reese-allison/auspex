@@ -1,0 +1,2 @@
+# The scripts and the evidence digests don't mind Windows line ends; shell scripts do.
+* text=auto eol=lf

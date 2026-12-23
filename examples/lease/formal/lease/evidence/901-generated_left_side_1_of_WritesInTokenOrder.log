@@ -1,0 +1,65 @@
+TLC2 Version 2026.03.19.000345 (rev: 30a4862)
+Running breadth-first search Model-Checking with fp 98 and seed 5220281985817547170
+Linting of module Lease
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module AuspexGenerated
+Starting... (2026-12-23 10:58:58)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-23 10:58:58.
+Error: Invariant AuspexNever is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ holder = None
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 2: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = None
+/\ pending = {w1}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 3: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w1
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 1
+/\ lastToken = 0
+/\ log = <<>>
+
+State 4: <Write(w1) line 79, col 5 to line 88, col 50 of module Lease>
+/\ holder = w1
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 1
+/\ lastToken = 1
+/\ log = <<1>>
+
+State 5: <Write(w1) line 79, col 5 to line 88, col 50 of module Lease>
+/\ holder = w1
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 1
+/\ lastToken = 1
+/\ log = <<1, 1>>
+
+33 states generated, 22 distinct states found, 8 states left on queue.
+The depth of the complete state graph search is 5.
+Finished in 00s at (2026-12-23 10:58:58)
+Trace exploration spec path: ./AuspexGenerated_TTrace_1798023537.tla

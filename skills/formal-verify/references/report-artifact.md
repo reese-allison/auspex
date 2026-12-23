@@ -1,6 +1,7 @@
 # Report: publish results as an Artifact
 
-Every workflow ends in a report the user can read, share, and come back to. Publish it with
+A bug hunt, a change review and a simplification end in a report the user can read, share, and come back to.
+(The greenfield stages end in `SPEC.md`.) Publish it with
 the Artifact tool, built by following the `artifact-design` skill. That skill owns the page
 contract (skeleton, theming, CDN allowlist, phone width), so load it before writing HTML. Load
 `artifact-diagramming` as well whenever the page draws a trace, a state machine, or a graph.
@@ -41,8 +42,6 @@ lets `proof-simplify` read prior results.
    `formal/<concern>/evidence/`. A claim with no log is reported as "not recorded", never as passed.
    - TLA+: tool and version, states generated and distinct, depth, and the sanity checks that
      ran (must-fail invariants failed, coverage showed no dead actions).
-   - Lean: toolchain, `#print axioms` output for each headline theorem, the remaining `sorry`
-     count (must be 0 for any claim marked "proven"), and any use of `native_decide`.
 6. **Re-run.** The exact commands, copy-pasteable.
 7. **Next steps.** Suggested follow-up workflows (simplify, CI guard, deeper bounds).
 
@@ -69,11 +68,11 @@ report. Prefer it to hand-placed SVG coordinates, which drift and overlap.
 Prefer inline SVG over Mermaid for anything the local fallback file (`formal/reports/`)
 must also show: Mermaid renders natively in Artifacts, but not in a plain HTML file.
 
-For W4 (simplification) reports, add a **Simplifications** section before "What was verified".
+For a simplification, add a **Simplifications** section before "What was verified".
 For each change it shows: the code removed or changed, the invariant that justifies it, the
 re-verification result, and the lines-of-code or complexity delta.
 
-## Trace-only report (W8)
+## Trace-only report
 
 This is a short page with the story, the diagram, the changed-variables table, and the
 verdict (real bug / model artifact / property too strong). Skip the sections that do not apply.

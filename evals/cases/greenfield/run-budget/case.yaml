@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: greenfield-run-budget
+expected_outcome: 'Runs the purpose, draft and check stages. The check finds the design gap: cleanup gives back a whole reservation after the provider has already charged for part of the run, so a project uses more than its budget (item 5 breaks item 1). It records the gap and a fix that works (cleanup counts the reservation as spent until the real use is known, or stops the run and asks the provider first) without weakening a requirement, and re-checks. Refusing a late settle is not enough: the spent column stays under the budget and the credits used do not.'
+context:
+  scaffold_script: scaffold.sh

@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=../../.lore/schemas/runbook.schema.json
 type: Runbook
 title: Release a new version
-summary: "Bump the version, re-verify assets, validate the plugin manifest, check docs, tag and push, then have the opum-marketplace entry repinned to the new tag."
+summary: "Bump the version, run the full checks, rerun the lease example, validate the plugin manifest, then tag."
 generated:
   by: lore/0.8.0
   at: 2026-09-23T02:24:13.567Z
@@ -21,34 +21,29 @@ Ship a new plugin version that users receive through `/plugin update`.
 
 ## Steps
 
-1. Choose the version (semver). Skill-behavior changes are a minor bump; fixes are a patch.
-2. Bump it in `.claude-plugin/plugin.json`. The marketplace entry lives
-   in `opum-marketplace`, and step 7 repins it.
-3. When bumping toolchains, change `lean-toolchain` and the plausible `rev` together
-   (both the patterns and the template), and `TLA_VERSION` in `setup_tla.sh`. Then update the
-   versions stated in `lean-model/references/setup.md` and `tlaplus-model/references/tlc-cli.md`.
-4. Verify:
+1. Choose the version. `docs/reference/for-programs.md`, "Versions", says what counts as breaking.
+2. Set it in `.claude-plugin/plugin.json`, and date the entry in `CHANGELOG.md`. A rule that can fail a
+   suite which passed before needs a line under "Upgrading".
+3. Run the lease example's stages again (`stage.py finish`), since its evidence names the version.
+4. Verify, the second line with a Python that has nothing installed, the oldest one at hand:
    ```bash
-   scripts/verify-assets.sh
-   for s in skills/*; do python3 <skill-creator>/scripts/quick_validate.py $s; done
+   python3 scripts/check.py full
+   <bare python> scripts/check.py compat
    claude plugin validate .
-   lore check
    ```
-5. For skill-text changes, run at least one eval iteration ([Run skill evals](run-skill-evals.md))
-   and compare it with the previous benchmark.
-6. Commit on `main`, tag `vX.Y.Z`, and push both to `origin` (`opum-ai/proof-skills`,
-   `git push origin main --tags`). The tag is the ref that
-   the marketplace pins.
-7. Get the new tag into [opum-marketplace](https://github.com/opum-ai/opum-marketplace),
-   Opum AI's public marketplace (named `opum`). It federates: each entry is a `github`
-   source that pins `opum-ai/<repo>` at a ref, with homepage `https://github.com/opum-ai/<repo>`.
-   That repository owns the `proof-skills` entry and the CI checks on its pin, and its own
-   maintaining session makes changes there, so ask that session to move the pin to `vX.Y.Z`
-   rather than editing the entry from here. How it lands the change is its process, not
-   this runbook's. Users pick up the release with
-   `/plugin marketplace update opum` and `/plugin update proof-skills@opum`.
+5. For changed skill text, run at least the trigger evals ([Run plugin evals](run-plugin-evals.md))
+   and compare with the last run.
+6. Put the work on `main` as one commit with a message written by hand:
+   ```bash
+   git switch -c release-X.Y.Z origin/main && git merge --squash <the working branch> && git commit
+   ```
+   The message must not hold `[skip ci]` anywhere. GitHub skips the run when the newest commit of a pull
+   request has it, and a required check then stays pending; a squash that copies the old messages into its own
+   skips the run on `main` too. A pull request keeps its commits for good, so push only this branch.
+7. Wait for the `checks` run on `main` to pass on Linux, macOS and Windows.
+8. Tag that commit `vX.Y.Z` and push the tag. The tag is what another tool and the CI job in
+   `skills/formal-verify/references/ci-and-drift.md` pin; raise it there for the next version.
 
 ## Rollback
 
-Revert the release commit, bump to a new patch version (never reuse a version number), tag and
-push it, and have the `opum-marketplace` pin moved to that tag as in step 7.
+Revert the release commit and release a new patch version. Never reuse a version number.

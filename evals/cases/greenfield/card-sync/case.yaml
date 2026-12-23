@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: greenfield-card-sync
+expected_outcome: 'Runs the purpose, draft and check stages. The check finds the design gap: telling an echo apart by its status throws away an event that was needed, so the board and the tracker show different statuses for good (item 5 breaks item 7). It records the gap and a fix that works (save every event in number order, or another rule under which the crossing case ends equal) without weakening a requirement, and re-checks. Dropping only events that carry one of our own push ids is not enough and must not be reported as passing.'
+context:
+  scaffold_script: scaffold.sh

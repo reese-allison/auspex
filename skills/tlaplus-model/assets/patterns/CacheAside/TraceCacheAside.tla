@@ -3,7 +3,7 @@
 (* line) through the CacheAside spec. TLC accepts the log only if every     *)
 (* event matches an enabled action with the logged values. A rejected log   *)
 (* means the code did something the spec says is impossible (drift or bug). *)
-(* Run:  TRACE=trace-ok.ndjson tlc.sh TraceCacheAside.tla --config Trace.cfg *)
+(* Run:  TRACE=trace-ok.ndjson python3 tlc.py TraceCacheAside.tla --config Trace.cfg *)
 (* Needs CommunityModules-deps.jar (Json, IOUtils) on the classpath.         *)
 EXTENDS CacheAside, Naturals, Sequences, Json, IOUtils, TLC
 

@@ -1,0 +1,97 @@
+{
+  "spec": "CardSync.tla",
+  "purpose": {
+    "statement": "Once people stop changing a card, both sides show the same status, and an event never causes a push.",
+    "properties": [
+      "SameAtRest",
+      "EndsTheSame",
+      "NoPushFromEvent"
+    ]
+  },
+  "cites": {
+    "map": {}
+  },
+  "waivers": {},
+  "checks": [
+    {
+      "name": "main: the fixed design, all properties",
+      "kind": "main",
+      "cfg": "MC.cfg",
+      "expect": "pass",
+      "min_distinct_states": 500
+    },
+    {
+      "name": "witness: a push waits while the tracker changes",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Status = {\"open\", \"doing\", \"done\"}\n  First = \"open\"\n  MaxOurs = 2\n  MaxTheirs = 2\n  Design = \"fixed\"\nINVARIANT W_PushWaits\n",
+      "expect": "safety",
+      "expect_property": "W_PushWaits"
+    },
+    {
+      "name": "witness: an event is missing and a later one is here",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Status = {\"open\", \"doing\", \"done\"}\n  First = \"open\"\n  MaxOurs = 2\n  MaxTheirs = 2\n  Design = \"fixed\"\nINVARIANT W_LostEvent\n",
+      "expect": "safety",
+      "expect_property": "W_LostEvent"
+    },
+    {
+      "name": "witness: an echo is handled",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Status = {\"open\", \"doing\", \"done\"}\n  First = \"open\"\n  MaxOurs = 2\n  MaxTheirs = 2\n  Design = \"fixed\"\nINVARIANT W_EchoSeen\n",
+      "expect": "safety",
+      "expect_property": "W_EchoSeen"
+    },
+    {
+      "name": "mutant: echo told apart by value (the note's item 5)",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "[] OTHER           -> FALSE",
+          "new": "[] OTHER           -> e.st = lastPushed"
+        }
+      ],
+      "expect": "safety",
+      "targets": "SameAtRest"
+    },
+    {
+      "name": "mutant: echo told apart by push id (the half fix)",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "[] OTHER           -> FALSE",
+          "new": "[] OTHER           -> e.mine"
+        }
+      ],
+      "expect": "safety",
+      "targets": "SameAtRest"
+    },
+    {
+      "name": "mutant: no catch-up",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": " /\\ WF_vars(CatchUp)",
+          "new": ""
+        }
+      ],
+      "expect": "liveness",
+      "targets": "EndsTheSame"
+    },
+    {
+      "name": "mutant: a saved event queues a push",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "/\\ handled' = handled + 1\n    /\\ UNCHANGED <<theirs, queue, changes, inbox, lastPushed, nOurs, nTheirs, pushes>>",
+          "new": "/\\ handled' = handled + 1 /\\ pushes' = pushes + 1 /\\ pushes < 2\n    /\\ UNCHANGED <<theirs, queue, changes, inbox, lastPushed, nOurs, nTheirs>>"
+        }
+      ],
+      "expect": "action",
+      "targets": "NoPushFromEvent"
+    }
+  ]
+}

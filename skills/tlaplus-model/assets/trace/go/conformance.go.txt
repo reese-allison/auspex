@@ -1,0 +1,39 @@
+// What trace_conformance.py runs for the Go helper (copied to conformance/main.go).
+package main
+
+import (
+	"sync"
+
+	trace "conformance/auspextrace"
+)
+
+type m = map[string]any
+
+func main() {
+	for i := 0; i < 2; i++ {
+		trace.NewTrace("first test/é")
+		trace.Step("Open", nil, m{"state": "open", "count": 1})
+		trace.Step("Enter", m{"who": "ann"}, m{"inside": trace.SetOf(map[string]bool{"bob": true, "ann": true}),
+			"log": []int{1, 1, 2}, "ok": true, "seats": m{"a1": m{"by": "ann \"A\"\n<é>"}}})
+	}
+	trace.NewTrace("many at once")
+	var wg sync.WaitGroup
+	for t := 0; t < 8; t++ {
+		wg.Add(1)
+		go func(t int) {
+			defer wg.Done()
+			for n := 0; n < 25; n++ {
+				trace.Step("Tick", m{"thread": t, "n": n}, nil)
+			}
+		}(t)
+	}
+	wg.Wait()
+	for _, bad := range []any{nil, 1.5} {
+		refuses(bad)
+	}
+}
+
+func refuses(bad any) {
+	defer func() { _ = recover() }()
+	trace.Step("Bad", nil, m{"value": bad})
+}

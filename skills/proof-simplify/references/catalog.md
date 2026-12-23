@@ -8,8 +8,6 @@ change, and when to stop short of deleting.
 **Signal:** an action has a guard `G` (an `if` check, an `assert`, an early return) that
 also follows from the proven invariant whenever the action is otherwise enabled.
 **Justify:**
-- **Lean:** `theorem guard_implied : Reach Step init s → EnabledWithoutG s → G s`, then
-  `reach_iff` (see `RedundantGuard.lean`).
 - **TLA+:** add the invariant `EnabledWithoutG => G` and check it. Then remove `G` from the
   action and re-check everything.
 
@@ -37,7 +35,6 @@ removes deadlock risk and latency.
 **Signal:**
 - **TLC:** `-coverage` shows an action or disjunct with 0 distinct states, or an invariant
   `pc # "state_x"` holds.
-- **Lean:** `bfs` never reaches it, and `Reach → ¬ inStateX` proves it.
 
 **Justify:** show that the state or branch is unreachable, with the sanity check that it
 *would* be reached if the upstream guard were removed. That check shows the
@@ -61,7 +58,7 @@ reality. A retry that is dead under "no network faults" is alive in production.
 ## 5. Redundant variable or flag
 
 **Signal:** a variable that no guard or property reads, or one that is always a function of
-other state (TLA+: `flag = (status = "done")` holds as an invariant; Lean: the same, proven).
+other state (TLA+: `flag = (status = "done")` holds as an invariant).
 **Justify:** prove the functional dependency, then remove the variable from the model and
 re-check.
 **Code change:** delete the field and derive it where needed (a computed property or a view).
@@ -84,13 +81,12 @@ refines the original, and the original refines it under the collapse mapping.
 **Signal:** a hand-optimized or convoluted function (a manual cache, a bespoke loop, a
 duplicated special case) where a straightforward version would do.
 **Justify:**
-- **Lean:** `theorem simple_eq : ∀ x, simple x = current x`. Use `plausible` first to check
-  it is true.
-- Or, for algorithms: prove the simple version against the spec and keep the fast one as a
-  checked variant (a certificate checker, as in `Graph.lean`).
+- A property-based test that runs both versions on generated inputs and compares outputs.
+- Or, for algorithms used inside a protocol: model both in TLA+ as one atomic action each
+  and check they agree at the stated bounds.
 
 **Code change:** replace it, or keep the fast version behind the simple one as a
-differential-test oracle (`lean-model/references/differential-testing.md`).
+differential-test oracle in the property-based test.
 **Stop short when** the performance characteristics matter and were not modeled. Benchmark first.
 
 ## 8. Encode the invariant in types

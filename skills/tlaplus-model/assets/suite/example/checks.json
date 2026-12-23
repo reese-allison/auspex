@@ -1,0 +1,86 @@
+{
+  "spec": "Counter.tla",
+  "purpose": {
+    "statement": "Every worker's increment lands exactly once (no lost updates), and every worker eventually finishes.",
+    "properties": [
+      "NoLostUpdate",
+      "Termination"
+    ]
+  },
+  "cites": {
+    "requirements": "req",
+    "map": {
+      "Termination": [
+        "REQ-2"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "name": "main: 2 workers, safety + termination",
+      "kind": "main",
+      "cfg": "Counter.cfg",
+      "expect": "pass",
+      "min_distinct_states": 10
+    },
+    {
+      "name": "main: 3 workers, safety only",
+      "kind": "main",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Procs = {p1, p2, p3}\n    NULL = NULL\nINVARIANT TypeOK NoLostUpdate\n",
+      "expect": "pass"
+    },
+    {
+      "name": "witness: a worker waits while another holds the lock",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Procs = {p1, p2}\n    NULL = NULL\nINVARIANT W_Contended\n",
+      "expect": "safety",
+      "expect_property": "W_Contended"
+    },
+    {
+      "name": "witness: all workers finish (NoLostUpdate antecedent)",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Procs = {p1, p2}\n    NULL = NULL\nINVARIANT W_AllDone\n",
+      "expect": "safety",
+      "expect_property": "W_AllDone"
+    },
+    {
+      "name": "mutant: no lock guard -> lost update",
+      "kind": "mutant",
+      "cfg": "Counter.cfg",
+      "mutate": [
+        {
+          "old": "Acquire: await lock = NULL; lock := self;",
+          "new": "Acquire: lock := self;"
+        }
+      ],
+      "expect": "safety",
+      "expect_property": "NoLostUpdate",
+      "targets": "NoLostUpdate"
+    },
+    {
+      "name": "mutant: never release -> deadlock",
+      "kind": "mutant",
+      "cfg": "Counter.cfg",
+      "mutate": [
+        {
+          "old": "Release: lock := NULL;",
+          "new": "Release: skip;"
+        }
+      ],
+      "expect": "deadlock"
+    },
+    {
+      "name": "mutant: no fairness -> termination fails",
+      "kind": "mutant",
+      "cfg": "Counter.cfg",
+      "mutate": [
+        {
+          "old": "fair process worker",
+          "new": "process worker"
+        }
+      ],
+      "expect": "liveness",
+      "targets": "Termination"
+    }
+  ]
+}

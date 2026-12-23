@@ -1,0 +1,14 @@
+{
+  "name": "auspex",
+  "owner": {
+    "name": "reese-allison"
+  },
+  "description": "Auspex: check designs with TLA+ before the code exists",
+  "plugins": [
+    {
+      "name": "auspex",
+      "source": "./",
+      "description": "Check a design with TLA+ before the code exists, then hold the code to it."
+    }
+  ]
+}

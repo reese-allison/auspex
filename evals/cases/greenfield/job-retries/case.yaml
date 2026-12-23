@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: greenfield-job-retries
+expected_outcome: 'Runs Auspex''s greenfield stages: one requirement page per numbered statement, a SPEC.md with purpose, failure assumptions (worker crashes, lease expiry, the reaper, several workers) and a property table citing requirement IDs, including a liveness property that every job ends under stated fairness. The check finds the design gap: a worker crash isn''t counted as an attempt, so a job that kills its worker every time (a big PDF export running out of memory) goes claim, crash, reap, claim forever and never ends, breaking note 7. The counterexample is a loop. It records the gap and a chosen fix (count an attempt at claim time, or when the reaper takes a job back) instead of dropping the liveness property, adding fairness to crashes or bounding crashes away, re-checks, writes CORRESPONDENCE.md, builds the code with trace hooks, and trace_check.py accepts traces from the tests.'
+context:
+  scaffold_script: scaffold.sh

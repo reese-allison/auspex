@@ -15,9 +15,8 @@ under_home() { case "$1" in "$REAL_HOME"/*) return 0 ;; *) return 1 ;; esac; }
 real() { HOME="$REAL_HOME" "$@" 2>/dev/null || true; }  # resolve with your real env (pyenv, nvm)
 
 PATHS=()
-# TLA+ tools and portable JRE (setup_tla.sh), and elan with its Lean toolchains.
-[ -d "$REAL_HOME/.cache/proof-skills" ] && clone "$REAL_HOME/.cache/proof-skills" "$HOME/.cache/proof-skills"
-[ -d "$REAL_HOME/.elan" ] && clone "$REAL_HOME/.elan" "$HOME/.elan" && PATHS+=("$HOME/.elan/bin")
+# TLA+ tools and portable JRE (setup_tla.py).
+[ -d "$REAL_HOME/.cache/auspex" ] && clone "$REAL_HOME/.cache/auspex" "$HOME/.cache/auspex"
 # Python: the interpreter prefix (keeps its site-packages, e.g. pytest).
 py_prefix="$(real python3 -c 'import sys; print(sys.prefix)')"
 EXTRA=""
@@ -38,11 +37,16 @@ node_bin="$(command -v node || true)"
 if [ -n "$node_bin" ] && under_home "$node_bin"; then clone "$(dirname "$(dirname "$node_bin")")" "$TOOLS/node"; PATHS+=("$TOOLS/node/bin"); fi
 # Rust via rustup in your home.
 if [ -d "$REAL_HOME/.cargo/bin" ] && under_home "$(command -v cargo || echo none)"; then
-  clone "$REAL_HOME/.cargo" "$HOME/.cargo"; [ -d "$REAL_HOME/.rustup" ] && clone "$REAL_HOME/.rustup" "$HOME/.rustup"
+  # Not credentials.toml: it can publish crates in your name.
+  mkdir -p "$HOME/.cargo"
+  for f in "$REAL_HOME"/.cargo/* "$REAL_HOME"/.cargo/.[!.]*; do
+    case "$f" in */credentials*) ;; *) [ ! -e "$f" ] || clone "$f" "$HOME/.cargo/${f##*/}" ;; esac
+  done
+  [ -d "$REAL_HOME/.rustup" ] && clone "$REAL_HOME/.rustup" "$HOME/.rustup"
   PATHS+=("$HOME/.cargo/bin")
 fi
 
-line="${EXTRA}export PATH=\"$(IFS=:; echo "${PATHS[*]:-}")\${PATH:+:\$PATH}\"; export ELAN_HOME=\"\$HOME/.elan\""
+line="${EXTRA}export PATH=\"$(IFS=:; echo "${PATHS[*]:-}")\${PATH:+:\$PATH}\""
 for f in .zshenv .zshrc .bashrc .bash_profile .profile; do echo "$line" >> "$HOME/$f"; done
-[ -e "$HOME/.cache/proof-skills/tla2tools.jar" ] || {
-  echo "missing TLA+ tools: run skills/tlaplus-model/scripts/setup_tla.sh --with-jre first" >&2; exit 1; }
+[ -e "$HOME/.cache/auspex/tla2tools.jar" ] || {
+  echo "missing TLA+ tools: run python3 skills/tlaplus-model/scripts/setup_tla.py --with-jre first" >&2; exit 1; }

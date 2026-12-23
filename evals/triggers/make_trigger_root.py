@@ -9,8 +9,10 @@ near-miss negatives alike, so the model's decision rests on the description.
 Run: python3 evals/triggers/make_trigger_root.py <dir>    (creates <dir>/.claude too,
      unless --no-claude-dir; the `claude plugin eval` trigger cases use that form)
 """
-import pathlib
-import sys
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
 
 FILES = {
     # ---- formal-verify ----
@@ -242,83 +244,6 @@ fact { all f: File | f.owner in f.readers }
 assert OwnerCanRead { all f: File | f.owner in f.readers }
 check OwnerCanRead for 5
 ''',
-    # ---- lean-model ----
-    "lib/intervals.py": '''def merge(intervals):
-    out = []
-    for s, e in sorted(intervals):
-        if out and s < out[-1][1]:
-            out[-1] = (out[-1][0], max(out[-1][1], e))
-        else:
-            out.append((s, e))
-    return out
-''',
-    "scheduler/topo.rs": '''pub fn topo(n: usize, edges: &[(usize, usize)]) -> Vec<usize> {
-    let mut indeg = vec![0; n];
-    for &(_, b) in edges { indeg[b] += 1; }
-    let mut q: Vec<usize> = (0..n).filter(|&i| indeg[i] == 0).collect();
-    let mut out = vec![];
-    while let Some(v) = q.pop() {
-        out.push(v);
-        for &(a, b) in edges { if a == v { indeg[b] -= 1; if indeg[b] == 0 { q.push(b); } } }
-    }
-    out
-}
-''',
-    "pricing/PricingEngine.java": '''public final class PricingEngine {
-  public long price(Cart cart, Customer c) {
-    long total = cart.subtotalCents();
-    if (c.isMember()) total -= total / 10;
-    if (cart.items() >= 5) total -= 500;
-    return Math.max(total, 0);
-  }
-}
-''',
-    "webhooks/dispatcher.py": '''async def dispatch(event, endpoint, store):
-    for attempt in range(5):
-        try:
-            await post(endpoint.url, event.body, timeout=10)
-            await store.mark_delivered(event.id)
-            return
-        except TimeoutError:
-            await asyncio.sleep(2 ** attempt)
-''',
-    "lib/batch.py": '''def batches(items, size):
-    buf = []
-    for x in items:
-        buf.append(x)
-        if len(buf) == size:
-            yield buf
-            buf = []
-''',
-    "formal/lean/lakefile.toml": 'name = "Formal"\ndefaultTargets = ["Formal"]\n\n[[lean_lib]]\nname = "Formal"\n',
-    "formal/lean/lean-toolchain": "leanprover/lean4:v4.34.0\n",
-    "formal/lean/Formal/Scheduler.lean": '''inductive PC | idle | awaiting (k : Nat) | done
-
-structure S where
-  seen : List Nat
-  pcs : List PC
-
-def Inv (s : S) : Prop := ∀ k, PC.awaiting k ∈ s.pcs → k ∈ s.seen
-
-theorem inv_step (s t : S) (h : Inv s) (hs : Step s t) : Inv t := by
-  cases hs with
-  | dispatch => grind   -- fails: goal has an awaiting task whose key is not in seen
-  | finish => grind
-''',
-    "formal/lean/Formal/Certify.lean": '''def allowed : List (Nat × Nat) := [(0, 1), (1, 2), (2, 3)]
-
-theorem table_closed : ∀ p ∈ allowed, p.1 < p.2 := by native_decide
-''',
-    "src/graph.rs": '''pub fn neighbors<'a>(g: &'a Graph, v: usize) -> impl Iterator<Item = &'a usize> {
-    let adj = &g.adj[v];
-    adj.iter().filter(|w| g.alive[**w])
-}
-''',
-    "parser/Combinators.hs": '''newtype Parser a = Parser { runParser :: String -> Maybe (a, String) }
-
-instance Functor Parser where
-  fmap f (Parser p) = Parser $ \\s -> fmap (\\(a, r) -> (f a, r)) (p s)
-''',
     # ---- proof-simplify ----
     "worker/lease.go": '''func (w *Worker) complete(job *Job, result []byte) error {
 	w.mu.Lock()
@@ -372,8 +297,9 @@ VARIABLES owner, attempt, status
 
 TRANSITIONS = {("pending", "queued"), ("queued", "pending"), ("pending", "paid"), ("queued", "paid")}
 ''',
-    "formal/orders/Orders.lean": '''-- Proven: pending and queued have identical outgoing transitions and invariants.
-theorem pending_queued_bisim : True := trivial
+    "formal/orders/Orders.tla": '''---- MODULE Orders ----
+\\* Checked: pending and queued have identical outgoing transitions and invariants.
+====
 ''',
     "jobs/claim.py": '''def complete(job, result):
     if job.status == "CLAIMED" and job.claimed_by is None:
@@ -407,8 +333,10 @@ theorem pending_queued_bisim : True := trivial
         db.run(m.sql)
         db.record(m.version)
 ''',
-    "formal/migrations/Properties.lean": '''-- Proven: apply_migration is only called with versions not yet in `applied`.
-theorem called_only_when_unapplied : True := trivial
+    "formal/migrations/Properties.tla": '''---- MODULE Properties ----
+\\* Checked: apply_migration is only called with versions not yet in `applied`.
+CalledOnlyWhenUnapplied == TRUE
+====
 ''',
     "api/handlers.go": '''func GetUser(w http.ResponseWriter, r *http.Request) {
 	u, err := store.User(r.Context(), chi.URLParam(r, "id"))
@@ -432,17 +360,19 @@ theorem called_only_when_unapplied : True := trivial
 }
 
 
-def main(dest: str, claude_dir: bool = True) -> None:
-    root = pathlib.Path(dest)
-    if claude_dir:  # skill-creator's run_eval discovers the project root by .claude/
-        (root / ".claude").mkdir(parents=True, exist_ok=True)
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Write the stub monorepo for the trigger evals.")
+    ap.add_argument("dest", type=Path, nargs="?", default=Path("trigger-root"))
+    ap.add_argument("--no-claude-dir", action="store_true", help="leave out the .claude folder")
+    a = ap.parse_args()
+    if not a.no_claude_dir:  # skill-creator's run_eval discovers the project root by .claude/
+        (a.dest / ".claude").mkdir(parents=True, exist_ok=True)
     for rel, text in FILES.items():
-        p = root / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
-    print(f"wrote {len(FILES)} stub files under {root}")
+        path = a.dest / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    print(f"wrote {len(FILES)} stub files under {a.dest}")
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--no-claude-dir"]
-    main(args[0] if args else "trigger-root", claude_dir="--no-claude-dir" not in sys.argv)
+    main()

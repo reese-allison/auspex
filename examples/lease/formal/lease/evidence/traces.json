@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "ok": true,
+  "ran": [
+    "python3",
+    "code/scenario.py"
+  ],
+  "command_exit": 0,
+  "actions_seen": [
+    "Grant",
+    "Refuse",
+    "Release",
+    "Request",
+    "Write"
+  ],
+  "actions_never_seen": [],
+  "variables_never_logged": [
+    "owned",
+    "lateWrite",
+    "ended"
+  ],
+  "free_actions": [
+    "Expire"
+  ],
+  "constants_not_checked": {
+    "None": "\"none\"",
+    "MaxToken": "10",
+    "MaxWrites": "10"
+  },
+  "results": [
+    {
+      "trace": "traces/run.ndjson",
+      "result": "accepted",
+      "steps": 10
+    }
+  ]
+}

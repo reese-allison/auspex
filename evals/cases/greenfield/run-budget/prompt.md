@@ -1,0 +1,11 @@
+---
+description: 'Greenfield run on the py-run-budget fixture'
+tags: [greenfield, formal-verify]
+runs: 1
+max_turns: 200
+timeout_seconds: 3600
+allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
+append_system_prompt: 'This is an offline evaluation run. There is no Artifact tool and no user to ask: make reasonable choices yourself and go on without a person. Where a workflow stops for approval or an answer, record your choice as assumed and carry on. Where the check finds a design gap, choose a fix, record it as a decision, and do not weaken a requirement to make it pass. End with a final message that summarizes the requirements, the properties and their results (with bounds), the witnesses and planted bugs, the gaps found and the decisions taken, and what was not verified. git does not work in this sandbox; that is expected.'
+---
+
+We haven't built run budgets yet; the design notes are in docs/run-budget.md. Spec the design before we write any code and check it. Don't write application code.

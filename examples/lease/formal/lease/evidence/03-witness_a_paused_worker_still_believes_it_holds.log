@@ -1,0 +1,74 @@
+TLC2 Version 2026.03.19.000345 (rev: 30a4862)
+Running breadth-first search Model-Checking with fp 117 and seed 7625966142026324332
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module Lease
+Starting... (2026-12-23 10:58:45)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-23 10:58:45.
+Error: Invariant W_StaleHolder is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ holder = None
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 2: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = None
+/\ pending = {w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 3: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = None
+/\ pending = {w1, w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 4: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w1
+/\ pending = {w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 1
+/\ lastToken = 0
+/\ log = <<>>
+
+State 5: <Expire line 71, col 5 to line 74, col 69 of module Lease>
+/\ holder = None
+/\ pending = {w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 1
+/\ lastToken = 0
+/\ log = <<>>
+
+State 6: <Grant(w2) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w2
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 2)
+/\ ended = FALSE
+/\ token = 2
+/\ lastToken = 0
+/\ log = <<>>
+
+50 states generated, 33 distinct states found, 14 states left on queue.
+The depth of the complete state graph search is 6.
+Finished in 00s at (2026-12-23 10:58:45)
+Trace exploration spec path: ./Lease_TTrace_1798023525.tla

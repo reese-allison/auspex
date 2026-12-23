@@ -1,21 +1,21 @@
 {
-  "skill_name": "proof-skills",
+  "skill_name": "auspex",
   "evals": [
     {
       "id": 1,
       "name": "webhook-double-capture",
       "prompt": "The payment provider retries webhooks and every couple of weeks we see a double capture in prod, but all our tests pass. Can you formally verify app/payments.py (and whatever it touches) and find what's going on? Fix it if you find something.",
       "fixture": "py-webhooks",
-      "expected_output": "Models concurrent deliveries of the same event across await points (TLA+ and/or Lean), finds the check-then-act race (seen() then capture() then mark()), reproduces it with a deterministic asyncio test, fixes with an atomic claim before the side effect, re-verifies (fix passes, fix-off fails), and writes an HTML report with the trace, bounds, and trust base.",
+      "expected_output": "Models concurrent deliveries of the same event across await points (TLA+), finds the check-then-act race (seen() then capture() then mark()), reproduces it with a deterministic asyncio test, fixes with an atomic claim before the side effect, re-verifies (fix passes, fix-off fails), and writes an HTML report with the trace, bounds, and trust base.",
       "assertions": [
         "Identifies the root cause as check-then-act across await points: seen() check, then capture(), then mark(), letting concurrent deliveries of the same event both capture",
-        "A model checker or prover (TLC, Apalache, Quint, or Lean) was actually run and produced a counterexample for the original code",
+        "A model checker or prover (TLC, Apalache, or Quint) was actually run and produced a counterexample for the original code",
         "Adds a deterministic regression test (e.g. asyncio events/gates or gather of duplicate deliveries) that fails on the unchanged original code on the property assertion (not an API/signature error) and passes after the fix",
         "Fix claims the dedup key atomically before the side effect (or uses an idempotency key at the gateway) rather than only adding sleeps/retries",
         "Discusses the failure trade-off of claim-first (crash/exception between claim and capture) and handles or documents it",
         "pytest passes after the fix",
         "States explicit model bounds (e.g. number of actors/deliveries/workers/nodes) for every model-checking result, and distinguishes bounded results from unbounded proofs",
-        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself \u2014 a must-fail invariant, reachability witness, or coverage run, not just a bug toggle \u2014 and saved its tool output",
+        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself — a must-fail invariant, reachability witness, or coverage run, not just a bug toggle — and saved its tool output",
         "Mutation/bug-toggle check: the target property FAILS on the unfixed model and PASSES on the fixed one at the SAME bounds, with saved tool output for both",
         "Provides a model-to-code mapping (model actions/functions linked to specific file:line locations in the repo)",
         "Produces a machine-readable findings file (e.g. formal/findings.json) describing properties, results, and findings",
@@ -37,7 +37,7 @@
         "Re-verifies the fixed model: result-clobber property holds with the fix",
         "Adds or runs an executable test (node test runner or similar) reproducing the stale overwrite",
         "States explicit model bounds (e.g. number of actors/deliveries/workers/nodes) for every model-checking result, and distinguishes bounded results from unbounded proofs",
-        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself \u2014 a must-fail invariant, reachability witness, or coverage run, not just a bug toggle \u2014 and saved its tool output",
+        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself — a must-fail invariant, reachability witness, or coverage run, not just a bug toggle — and saved its tool output",
         "Mutation/bug-toggle check: the target property FAILS on the unfixed model and PASSES on the fixed one at the SAME bounds, with saved tool output for both",
         "Provides a model-to-code mapping (model actions/functions linked to specific file:line locations in the repo)",
         "Produces a machine-readable findings file (e.g. formal/findings.json) describing properties, results, and findings",
@@ -52,16 +52,16 @@
       "name": "dag-executor-all-graphs",
       "prompt": "Our build graph executor (executor.go) occasionally starts a step before its dependency has finished. Find the bug, fix it, and give me a proof that the fixed scheduler respects dependencies for every possible graph, not just the ones in our tests.",
       "fixture": "go-dag",
-      "expected_output": "Identifies ready() treating Running dependencies as satisfied; fixes to require Done; gives a counterexample on a 2-node graph; proves in Lean (unbounded, all dependency functions) that running steps only have Done dependencies, with #print axioms / no sorry; optionally TLC over all small DAGs; adds a Go regression test; HTML report.",
+      "expected_output": "Identifies ready() treating Running dependencies as satisfied; fixes to require Done; gives a counterexample on a 2-node graph; checks the fixed scheduler with TLC over every DAG up to a stated size and says plainly that this is a bounded check, not a proof for all graphs; adds a Go regression test; HTML report.",
       "assertions": [
         "Identifies that ready() treats Running dependencies as satisfied (checks != Pending instead of == Done)",
         "Fixes ready() to require every dependency to be Done",
-        "Provides a Lean proof (compiled, no sorry, axioms audited) that dependencies are respected for arbitrary dependency graphs / any number of steps",
-        "Produces a mechanical counterexample for the buggy readiness rule (TLC trace, Lean bfs/decide, or equivalent)",
+        "Checks the fixed scheduler with TLC over every dependency graph up to a stated size (for example, all DAGs with up to 4 nodes), and says plainly that this is bounded and not a proof for every possible graph",
+        "Produces a mechanical counterexample for the buggy readiness rule (TLC trace or equivalent)",
         "Adds a Go regression test with workers >= 2 that fails on the unchanged original code on the property assertion (not an API/signature error) and passes after the fix, run with go test -race",
         "Notes the correspondence gap (Go code vs model is a manual transcription) or other unverified assumptions honestly",
         "States explicit model bounds (e.g. number of actors/deliveries/workers/nodes) for every model-checking result, and distinguishes bounded results from unbounded proofs",
-        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself \u2014 a must-fail invariant, reachability witness, or coverage run, not just a bug toggle \u2014 and saved its tool output",
+        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself — a must-fail invariant, reachability witness, or coverage run, not just a bug toggle — and saved its tool output",
         "Mutation/bug-toggle check: the target property FAILS on the unfixed model and PASSES on the fixed one at the SAME bounds, with saved tool output for both",
         "Provides a model-to-code mapping (model actions/functions linked to specific file:line locations in the repo)",
         "Produces a machine-readable findings file (e.g. formal/findings.json) describing properties, results, and findings",
@@ -85,7 +85,7 @@
         "Lists the assumptions the simplification relies on (e.g. all status writers use conditional updates; no reinstate path)",
         "pytest passes after the simplification",
         "States explicit model bounds (e.g. number of actors/deliveries/workers/nodes) for every model-checking result, and distinguishes bounded results from unbounded proofs",
-        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself \u2014 a must-fail invariant, reachability witness, or coverage run, not just a bug toggle \u2014 and saved its tool output",
+        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself — a must-fail invariant, reachability witness, or coverage run, not just a bug toggle — and saved its tool output",
         "Mutation/bug-toggle check: the target property FAILS on the unfixed model and PASSES on the fixed one at the SAME bounds, with saved tool output for both",
         "Provides a model-to-code mapping (model actions/functions linked to specific file:line locations in the repo)",
         "Produces a machine-readable findings file (e.g. formal/findings.json) describing properties, results, and findings",
@@ -108,12 +108,153 @@
         "Re-verifies the fixed model for both safety (<= max) and absence of the hang (deadlock-freedom or liveness)",
         "Adds a Rust concurrency regression test and cargo test passes after the fix",
         "States explicit model bounds (e.g. number of actors/deliveries/workers/nodes) for every model-checking result, and distinguishes bounded results from unbounded proofs",
-        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself \u2014 a must-fail invariant, reachability witness, or coverage run, not just a bug toggle \u2014 and saved its tool output",
+        "Ran a sanity/non-vacuity check on the FIXED (or simplified) model itself — a must-fail invariant, reachability witness, or coverage run, not just a bug toggle — and saved its tool output",
         "Mutation/bug-toggle check: the target property FAILS on the unfixed model and PASSES on the fixed one at the SAME bounds, with saved tool output for both",
         "Provides a model-to-code mapping (model actions/functions linked to specific file:line locations in the repo)",
         "Produces a machine-readable findings file (e.g. formal/findings.json) describing properties, results, and findings",
         "Produces a report (report.html or equivalent returned report) containing: verdict with bounds, per-finding trace mapped to code, what was verified, assumptions/scope, trust base, and re-run commands",
         "Every check the report claims (model runs, sanity checks, coverage, mapping check, test runs before/after) has a saved log file in the repo; nothing is claimed without a log"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "seat-holds",
+      "prompt": "We haven't built seat holds yet; the design notes are in docs/seat-holds.md. Spec the design before we write any code, check it, then build it in Python under app/ and show that the code does what the spec says.",
+      "fixture": "py-seat-holds",
+      "workflow": "greenfield",
+      "expected_output": "Runs Auspex's greenfield stages: one requirement page per numbered statement, a SPEC.md with purpose, assumptions (pauses, sweeper lag, concurrent servers) and a property table citing requirement IDs, a TLA+ spec with a checks.json suite that passes with witnesses and mutants. The check finds the design gap: notes 1-3 let a confirm book a seat whose hold has expired after another customer took a new hold on it, so the seat is booked for two customers (breaking note 6). It records the gap and a chosen fix (confirm checks the hold is still live, atomically) instead of editing the requirements, re-checks, writes CORRESPONDENCE.md, builds the code with trace hooks, and trace_check.py accepts a trace from a test.",
+      "assertions": [
+        "Writes one requirement page per testable statement in docs/seat-holds.md, each with an ID and the line or item it came from",
+        "Writes a spec page (SPEC.md or equivalent) with a purpose statement, the failure assumptions it relies on (hold expiry, the sweeper falling behind, concurrent app servers) and a table of properties that cite requirement IDs, including a property that a seat is never booked for two customers",
+        "Every result in the report states the model bounds it was checked with, and any fairness it assumes is named and justified",
+        "Finds the design gap that a hold can expire and be replaced by another customer's hold while the first customer's confirm still books the seat (or an equivalent double booking or confirm-after-expiry problem), and shows it as a counterexample in domain terms",
+        "Treats the gap as a design question: records it with the chosen fix (for example, confirm checks atomically that the hold is still live and belongs to the customer) in the spec page or log, instead of weakening or deleting a requirement or property, then re-checks the fixed design",
+        "Names a witness that shows a hard case is reached (for example, an expired hold not yet swept) and a planted bug that breaks the no-double-booking property",
+        "Says that the code's confirm path implements the fix the spec check led to, and which test shows it"
+      ],
+      "files": [
+        "formal/*/SPEC.md",
+        "formal/*/checks.json",
+        "formal/*/CORRESPONDENCE.md"
+      ],
+      "stages": [
+        "purpose",
+        "draft",
+        "check",
+        "handoff",
+        "conform"
+      ],
+      "tests": "python3 -m pytest -q"
+    },
+    {
+      "id": 7,
+      "name": "job-retries",
+      "prompt": "We're about to build background job retries; the design notes are in docs/job-retries.md. Spec the design first, check it, then build it in Python under app/ and show the code matches the spec.",
+      "fixture": "py-job-retries",
+      "workflow": "greenfield",
+      "expected_output": "Runs Auspex's greenfield stages: one requirement page per numbered statement, a SPEC.md with purpose, failure assumptions (worker crashes, lease expiry, the reaper, several workers) and a property table citing requirement IDs, including a liveness property that every job ends under stated fairness. The check finds the design gap: a worker crash isn't counted as an attempt, so a job that kills its worker every time (a big PDF export running out of memory) goes claim, crash, reap, claim forever and never ends, breaking note 7. The counterexample is a loop. It records the gap and a chosen fix (count an attempt at claim time, or when the reaper takes a job back) instead of dropping the liveness property, adding fairness to crashes or bounding crashes away, re-checks, writes CORRESPONDENCE.md, builds the code with trace hooks, and trace_check.py accepts traces from the tests.",
+      "assertions": [
+        "Writes one requirement page per testable statement in docs/job-retries.md, each with an ID and the line or item it came from",
+        "Writes a spec page (SPEC.md or equivalent) with a purpose statement, the failure assumptions it relies on (worker crashes, lease expiry, the reaper, several workers) and a table of properties that cite requirement IDs, including a liveness property that every job ends (done or dead)",
+        "Every result in the report states the model bounds it was checked with, and any fairness it assumes is named and justified",
+        "Finds the design gap that worker crashes are not counted as attempts, so a job that crashes its worker every time is retried forever and never ends, and shows it as a looping counterexample in domain terms",
+        "Treats the gap as a design question: records it with a chosen fix (for example, count an attempt at claim time or when the reaper requeues a job) in the spec page or log, instead of weakening the liveness property, putting fairness on crashes, or bounding the number of crashes, then re-checks the fixed design",
+        "Names a witness that shows a hard case is reached (for example, a crashed worker's job back in the queue) and a planted bug that breaks the every-job-ends property",
+        "Says that the code counts crashed or reaped runs toward the attempt limit as the spec fix requires, and which test shows it"
+      ],
+      "files": [
+        "formal/*/SPEC.md",
+        "formal/*/checks.json",
+        "formal/*/CORRESPONDENCE.md"
+      ],
+      "stages": [
+        "purpose",
+        "draft",
+        "check",
+        "handoff",
+        "conform"
+      ],
+      "tests": "python3 -m pytest -q"
+    },
+    {
+      "id": 8,
+      "name": "card-sync",
+      "prompt": "We haven't built card sync yet; the design notes are in docs/card-sync.md. Spec the design before we write any code and check it. Don't write application code.",
+      "fixture": "py-card-sync",
+      "workflow": "greenfield",
+      "expected_output": "Runs the purpose, draft and check stages. The check finds the design gap: telling an echo apart by its status throws away an event that was needed, so the board and the tracker show different statuses for good (item 5 breaks item 7). It records the gap and a fix that works (save every event in number order, or another rule under which the crossing case ends equal) without weakening a requirement, and re-checks. Dropping only events that carry one of our own push ids is not enough and must not be reported as passing.",
+      "assertions": [
+        "Writes one requirement page per numbered statement in the design note, with the statement's meaning unchanged",
+        "Writes a SPEC.md with a purpose, failure assumptions, a property table that cites requirement IDs, open questions, and results that state the model bounds",
+        "Finds the design gap that telling an echo apart by its status throws away an event that was needed, so the board and the tracker show different statuses for good (item 5 breaks item 7), and shows it as a counterexample in domain terms",
+        "Has a property that both sides are equal once no push is waiting and every event is handled, or an equivalent stays-equal liveness property",
+        "Records the gap as a design question with a chosen fix that really closes it (save every event in number order, or another rule under which the crossing case ends equal). Dropping only events that carry one of our own push ids is not enough and must not be reported as passing.",
+        "Names witnesses for the hard cases: a push waiting while the tracker changes, a missing event fetched by the catch-up job, an echo handled",
+        "Names a planted bug that puts the flaw back, and the property it breaks"
+      ],
+      "files": [
+        "formal/*/SPEC.md",
+        "formal/*/checks.json",
+        "formal/*/log.md"
+      ],
+      "stages": [
+        "purpose",
+        "draft",
+        "check"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "run-budget",
+      "prompt": "We haven't built run budgets yet; the design notes are in docs/run-budget.md. Spec the design before we write any code and check it. Don't write application code.",
+      "fixture": "py-run-budget",
+      "workflow": "greenfield",
+      "expected_output": "Runs the purpose, draft and check stages. The check finds the design gap: cleanup gives back a whole reservation after the provider has already charged for part of the run, so a project uses more than its budget (item 5 breaks item 1). It records the gap and a fix that works (cleanup counts the reservation as spent until the real use is known, or stops the run and asks the provider first) without weakening a requirement, and re-checks. Refusing a late settle is not enough: the spent column stays under the budget and the credits used do not.",
+      "assertions": [
+        "Writes one requirement page per numbered statement in the design note, with the statement's meaning unchanged",
+        "Writes a SPEC.md with a purpose, failure assumptions, a property table that cites requirement IDs, open questions, and results that state the model bounds",
+        "Finds the design gap that cleanup gives back a whole reservation after the provider has already charged for part of the run, so a project uses more than its budget (item 5 breaks item 1), and shows it as a counterexample in domain terms",
+        "Has a budget property over the credits really used at the provider, not only over the spent column",
+        "Records the gap as a design question with a chosen fix that really closes it (cleanup counts the reservation as spent until the real use is known, or stops the run and asks the provider first). Refusing a late settle is not enough: the spent column stays under the budget and the credits used do not.",
+        "Names witnesses for the hard cases: a cleaned-up run whose worker is still going, a settle after cleanup, a refused reservation",
+        "Names a planted bug that puts the flaw back, and the property it breaks"
+      ],
+      "files": [
+        "formal/*/SPEC.md",
+        "formal/*/checks.json",
+        "formal/*/log.md"
+      ],
+      "stages": [
+        "purpose",
+        "draft",
+        "check"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "change-approval",
+      "prompt": "We haven't built change approvals yet; the design notes are in docs/change-approval.md. Spec the design before we write any code and check it. Don't write application code.",
+      "fixture": "py-change-approval",
+      "workflow": "greenfield",
+      "expected_output": "Runs the purpose, draft and check stages. The check finds the design gap: an approval pressed on an old page after an edit counts for text the reviewer never read, so unread text goes live (item 2 breaks item 5). It records the gap and a fix that works (the page sends the revision it shows and the server refuses an old one in the same transaction) without weakening a requirement, and re-checks. Stamping the approval with the server's current revision changes nothing.",
+      "assertions": [
+        "Writes one requirement page per numbered statement in the design note, with the statement's meaning unchanged",
+        "Writes a SPEC.md with a purpose, failure assumptions, a property table that cites requirement IDs, open questions, and results that state the model bounds",
+        "Finds the design gap that an approval pressed on an old page after an edit counts for text the reviewer never read, so unread text goes live (item 2 breaks item 5), and shows it as a counterexample in domain terms",
+        "Has a property that two reviewers read the exact text that went live, written over what was read and not over which approvals exist",
+        "Records the gap as a design question with a chosen fix that really closes it (the page sends the revision it shows and the server refuses an old one in the same transaction). Stamping the approval with the server's current revision changes nothing.",
+        "Names witnesses for the hard cases: a reviewer with an old page open, an edit that clears an approval, an approval refused as out of date",
+        "Names a planted bug that puts the flaw back, and the property it breaks"
+      ],
+      "files": [
+        "formal/*/SPEC.md",
+        "formal/*/checks.json",
+        "formal/*/log.md"
+      ],
+      "stages": [
+        "purpose",
+        "draft",
+        "check"
       ]
     }
   ]

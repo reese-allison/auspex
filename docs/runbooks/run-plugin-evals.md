@@ -5,7 +5,7 @@ title: Run plugin evals
 tags:
   - skills
   - evals
-summary: "Run the claude plugin eval suite: 80 trigger cases and 5 bug-hunt cases generated from the skill-creator eval data, with scaffolded fixtures and linked toolchains."
+summary: "Run the claude plugin eval suite: 60 trigger cases, 5 bug-hunt cases and 5 greenfield cases generated from the skill-creator eval data, with scaffolded fixtures and linked toolchains."
 generated:
   by: lore/0.8.0
   at: 2026-09-23T14:37:48.286Z
@@ -25,8 +25,9 @@ by hand. Edit the sources, then run `python3 evals/make_cases.py`:
 
 | Suite | Tag | Cases | Source | Graders |
 |---|---|---|---|---|
-| Trigger | `trigger` | 80 (20 per skill) | `evals/triggers/make_trigger_sets.py` | `tool_used: Skill` (fires, or does not fire) |
+| Trigger | `trigger` | 60 (20 per skill) | `evals/triggers/make_trigger_sets.py` | `tool_used: Skill` (fires, or does not fire) |
 | Bug hunt | `bughunt` | 5 | `evals/evals.json` + `evals/fixtures/` | one LLM grader per assertion (on the trace), plus `file_exists` checks for `findings.json` and the report |
+| Greenfield | `greenfield` | 5 | `evals/evals.json` entries with `"workflow": "greenfield"` + `evals/fixtures/` | `scripts/grade_run.py` on the files the run left (step 3), one LLM grader for each thing only the report can say, `file_exists` checks for the entry's `files`, and `tool_used` graders that fail a run which reads the answers in `evals/` |
 
 ## Prerequisites
 
@@ -71,9 +72,27 @@ Run these from the repo root, which is the plugin root, so the target is `.`.
    ```
    The report's `Δ` column is the plugin's lift over the baseline. `z3-fired-*` is a
    with-arm indicator only, and is not part of the score.
-3. Results go to `evals/results/<timestamp>/` (git-ignored), with
+   The greenfield cases run the same way with `--tag greenfield`. They are longer than a bug
+   hunt, because the agent writes the spec, checks it, then builds and trace-checks the code
+   from a design note. Each note has one planted gap. In `fixtures/py-seat-holds`, a confirm
+   that arrives after the hold expired can book a seat someone else now holds (a safety
+   gap). In `fixtures/py-job-retries`, a worker crash isn't counted as an attempt, so a job
+   that crashes its worker every time is retried forever (a liveness gap). The other three
+   (`card-sync`, `run-budget`, `change-approval`) stop after the check stage. Each has a key in
+   `evals/keys/<case>/`: the planted flaw, a fix that looks right and isn't, and a reference spec.
+   Never copy a key into a workspace.
+3. Grade each greenfield run by its files. `claude plugin eval` has no grader that runs a command,
+   so keep the workspaces with `--keep-temp` and run, for each one:
+   ```bash
+   python3 scripts/grade_run.py <workspace> --case run-budget
+   ```
+   It works on a copy, throws the agent's own results and approvals away, finishes every stage again,
+   and flags a waiver, a failed check, and a result `SPEC.md` claims without the numbers. Then put the
+   flaw back by hand with the key: that is what catches a property that means less than its
+   requirement.
+4. Results go to `evals/results/<timestamp>/` (git-ignored), with
    `aggregate-result.json` and `report.html`. `--json <file>` also writes the full result.
-4. For CI, add `--trust-plugin` and a real `--threshold`, for example 0.8 for the trigger
+5. For CI, add `--trust-plugin` and a real `--threshold`, for example 0.8 for the trigger
    suite. The default threshold of 1.0 fails on any single miss.
 
 The judge model is Haiku by default (`--judge-model` to change it), and it reads the

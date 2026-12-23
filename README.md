@@ -1,240 +1,157 @@
-# proof-skills
+# Auspex
 
-**Formal verification for real codebases, driven by Claude.** Four Claude Code skills. They
-model the risky part of your code in **TLA+** or **Lean 4**, find the interleaving or input
-that breaks it, prove the finding against your real code with a failing test, fix it, and
-re-verify. They can then use the proofs to **delete code you no longer need**. Results are
-published as a shareable Artifact report.
+**Check a design with TLA+ before the code exists, then hold the code to it.**
 
-> "I used Opus 5.5 to formally verify the Claude Agent SDK using Lean. A couple short prompts
-> = 16 PRs fixing various bugs and race conditions. … I sometimes combine Lean and TLA+ to look
-> for issues around data flow, concurrency, and state mgmt. I don't know either language well,
-> but Claude is excellent at both." ([Boris Cherny, Sept 2026](https://x.com/bcherny/status/2102543349102338309))
+Auspex is a set of Claude Code skills. It models the risky part of a system in TLA+, checks it with
+TLC, turns every counterexample into a failing test, and keeps the spec and the code in step with
+trace replay and a model-to-code map. It works on a design with no code yet and on existing code.
 
-These skills make that approach repeatable on **any project, in any language**.
+The name comes from the Roman auspex, who read the signs before anything was built.
 
-**Status:** v0.1.1. Owned by [Opum AI](https://github.com/opum-ai) and released under the
-MIT license. The source is public at [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills).
+## Install
 
-## What it finds
+In Claude Code 2.1.275 or later:
 
-| Bug class | Example |
+```text
+/plugin install auspex --marketplace reese-allison/auspex
+```
+
+It needs Python 3.9+ and, for the checks, Java 11+ and two jars (9 MB together). Claude installs the jars into
+your user folder when it first needs them, and can fetch a portable Java if you have none.
+
+## Your first run
+
+You don't need to know TLA+. It is a language for describing what a system can do, one step at a time. Its
+checker, TLC, tries every order those steps can happen in, for a small number of users, messages and failures,
+and shows the shortest order that breaks a rule you care about.
+
+Give Claude a design, in your own words or as a file:
+
+    Use Auspex to check docs/lease.md before we build it. Can two workers ever hold the lease at once?
+
+No design at hand? Copy [examples/lease/raw/lease-service.md](examples/lease/raw/lease-service.md).
+
+1. Claude writes each requirement as a small page, and `SPEC.md`: what must always hold, what must happen in the
+   end, and what the design takes for granted. Read that page closely. A wrong assumption there is the most
+   common mistake.
+2. It writes the model, checks it, and plants bugs in it to see whether your rules catch them. The lease example
+   takes about a minute; a design with more steps can take ten.
+3. It comes back with one of these:
+
+| You see | It means |
 |---|---|
-| Races, check-then-act, lost updates | `x = count; count = x + 1` across threads |
-| Async/await interleavings | cache fill racing an invalidation; dedup checked before an `await` and marked after it |
-| Retries and idempotency | webhook redelivery leading to a double charge |
-| Leases and fencing | a paused worker commits after its lease was reclaimed |
-| Deadlocks and lost wakeups | notify before decrement; wait on a re-acquired lock |
-| Dataflow loss, duplication, and stalls | the last partial batch is never flushed at end of stream |
-| State-machine violations | `paid → cancelled` from a read-decide-write handler |
-| Graphs and DAGs | a scheduler dispatching before its dependencies finish, checked across *all* small graphs, proven for *every* graph |
+| a story: "worker 1 pauses, its lease ends, worker 2 gets it, worker 1 writes" | the design allows this. Say whether that is fine; your answer becomes part of the design |
+| waiting for a person | something needs your yes or an answer. Ask Claude what it is, in plain words |
+| passed | no order of steps breaks the rules at the sizes listed, such as 2 workers and 3 grants. It is no proof for larger sizes, and it says nothing about code yet |
+| a planted bug nothing caught | a change to the model that no rule noticed: harmless, or a rule is missing |
+
+4. After you approve, you get a map that says which function will own which step, and tests to start from. Once
+   the code exists, `/auspex:spec conform <concern>` runs your tests and checks that what the code did is
+   something the model allows.
+
+For code you already have, ask about the risk: "can this job queue run a job twice?"
 
 ## The skills
 
 | Skill | Role |
 |---|---|
-| **`formal-verify`** | Entry point. Picks the workflow, scopes one concern, harvests and freezes properties, maps model ↔ code, reproduces every counterexample in real code, fixes, re-verifies, and publishes the report. |
-| **`tlaplus-model`** | TLA+/PlusCal/Quint modeling and TLC checking. Seven verified bug patterns, a TLC wrapper that prints code-mapped traces, and a trace-validation harness. |
-| **`lean-model`** | Lean 4 models with executable twins. BFS counterexamples that become theorems, inductive-invariant proofs for all sizes, a `sorry`/axiom trust audit, and differential testing. |
-| **`proof-simplify`** | Turns proven facts into safe deletions (dead guards, useless locks, redundant flags), each justified by a re-check, refinement, or reachable-state equivalence. |
+| **`formal-verify`** | Entry point. Picks the workflow, scopes one concern, freezes its properties, maps model to code, reproduces every counterexample in real code, fixes, re-verifies and reports. |
+| **`tlaplus-model`** | TLA+/PlusCal/Quint modeling and TLC checking: seven checked bug patterns, a check suite, mutation runs, trace replay. |
+| **`proof-simplify`** | Optional. Uses checked invariants to delete code that does no work. |
 
-### Eight workflows
+They hunt for bugs in existing code, review a change for races, check a design before the code exists
+(`/auspex:spec <stage> <concern>`), simplify code, guard a spec in CI, look for drift, and explain a TLC trace.
 
-1. **Bug hunt.** "Why do we double-charge?"
-2. **PR review for races.**
-3. **Design verification** before code exists.
-4. **Proof-guided simplification.** "Do we still need this lock?"
-5. **CI regression guard.**
-6. **Spec/code drift check.**
-7. **TLA+ → Lean escalation.** "Prove it for all N."
-8. **Explain a TLC trace.**
+## The tools it runs
 
-## Install
-
-In Claude Code:
-
-```text
-/plugin marketplace add opum-ai/opum-marketplace
-/plugin install proof-skills@opum
-```
-
-proof-skills ships through Opum AI's public plugin marketplace,
-[opum-ai/opum-marketplace](https://github.com/opum-ai/opum-marketplace), which is named `opum`.
-If you already have that marketplace, the `add` does nothing. Run
-`/plugin marketplace update opum` first instead. Both repositories are public, so no GitHub
-credentials are needed.
-
-The skills are then available as `/proof-skills:formal-verify` and so on. They also trigger
-automatically when you describe a concurrency or state bug.
-
-### Toolchains (no sudo)
+Claude runs these for you. From a clone, you can run them yourself (`python` on Windows):
 
 ```bash
-S=$(ls -d ~/.claude/plugins/cache/opum/proof-skills/*/skills | tail -1)   # or ./skills in a clone
-$S/formal-verify/scripts/doctor.sh             # what's installed
-$S/tlaplus-model/scripts/setup_tla.sh --with-jre   # tla2tools + CommunityModules (+ portable JRE)
-$S/lean-model/scripts/setup_lean.sh            # elan; projects pin Lean 4.34.0
+python3 skills/tlaplus-model/scripts/setup_tla.py --with-jre  # the jars, and a portable Java if there is none
+python3 skills/formal-verify/scripts/doctor.py                # what is installed
 ```
 
-Everything goes into `~/.cache/proof-skills` and `~/.elan`. The Lean templates need no
-Mathlib, so there is no 8 GB download. Quint and Apalache are optional.
+Everything goes into `%LOCALAPPDATA%\auspex` on Windows and `~/.cache/auspex` elsewhere, or into
+`AUSPEX_TOOLS`. The jars are pinned by SHA-256 in `skills/tlaplus-model/scripts/tla_tools.json`; any other file
+is refused. `--from FOLDER` installs them without a network. The portable Java isn't pinned: it is the current
+Temurin 21, over HTTPS from Adoptium.
 
-## Usage
-
-Just describe the problem:
-
-```text
-> Our connection pool sometimes goes over max connections and a request occasionally
-  hangs in acquire(). Can you model it formally and fix it?
-
-> Prove our DAG executor never starts a step before its dependencies finish — for every graph.
-
-> cancel_order has a row lock AND a conditional UPDATE AND a post-check. What can we safely remove?
-```
-
-A bug hunt leaves this in your repo:
+## What a run leaves in your repo
 
 ```
 formal/
-  findings.json              # machine-readable results (drives the report)
+  findings.json              # machine-readable results of a bug hunt
   <concern>/
     SCOPE.md                 # what is modeled, what is abstracted
-    CORRESPONDENCE.md        # model element → file:line, plus the assumptions
+    CORRESPONDENCE.md        # model element to function, plus the assumptions
     tla/  Spec.tla  Properties.tla  MC.cfg  MC_bug.cfg  MC_sanity.cfg
-    lean/ lakefile.toml  <Pkg>/{System,Properties}.lean
     evidence/                # a saved log for every check the report cites
-    repro/                   # reproductions, when you don't want new tests in your suite
-  reports/<concern>.html     # local copy of the published Artifact
+  reports/<concern>.html
 ```
 
-For each confirmed bug it also leaves a reproduction that fails on the original code for
-the reason the model predicts, and passes after the fix. By default this is a regression
-test next to your existing tests. If you ask for no new tests, it is a script in `repro/`.
+A design checked before the code exists keeps `SPEC.md`, the spec, its configs and `checks.json` flat in
+the concern's folder, beside the files the scripts write: `stage.json`, `approved.json`,
+`questions.json`, `log.md` and `evidence/`. `examples/lease/` has all of them.
 
-## Why you can trust the results
+## Running it from another program
 
-The skills are built around the known failure modes of agent-written specs. Published
-evaluations found that at most 8.6% of LLM-generated TLA+ specs are semantically correct,
-and that agents tend to weaken their own success criteria. The skills counter this in
-five ways:
-- **Every model must be able to fail.** Each spec ships three configs: one where the fix is
-  on and the check must pass, one where the fix is off and it must fail, and one where a
-  reachability check must fail.
+`stage.py finish <folder> <stage>` runs a stage's checks, writes `stage.json` and says by its exit code how it
+ended. [docs/reference/for-programs.md](docs/reference/for-programs.md) has the exit codes, what an approval is
+worth when an agent works alone, how to check such work with `stage.py verify`, and what a version promises.
+
+## Why the checks can be trusted
+
+- **Every model must be able to fail.** Each pattern ships three configs: the fix on must pass, the
+  fix off must fail, and a reachability check must fail. In a suite, planted bugs and witnesses do this.
+- **The runner supplies its own evidence.** `suite --strict` checks from the spec that every left side
+  of an implication happens, the fairness can be met, and a planted bug breaks every property.
+  `tests/test_dishonest.py` holds the hollow and dishonest models it must refuse.
+- **Properties are frozen and cited.** What a person approved is stored with a digest of each
+  definition and all it rests on. A later check fails when one changed, and shows both versions.
 - **Every counterexample is reproduced in real code** before it is called a bug.
-- **Properties are frozen and cited.** Any weakening is flagged in the report.
-- **Bounds are always stated.** A passing check means "no counterexample within these
-  bounds", never "correct".
-- **The Lean trust audit is enforced:** 0 `sorry`, standard axioms only, and `native_decide`
-  only when disclosed.
+- **A model can't run programs.** Specs that load a module that touches the machine are refused unless you pass
+  `--allow-host-access`, and so is a file that TLC could read in another way than the scripts do. The scripts write
+  through no link they find in a repo.
+- **Bounds are always stated.** A passing check means "no counterexample within these bounds", never
+  "correct".
 
-The shipped models are re-verified by `scripts/verify-assets.sh`. The current run shows 28
-checks passing:
-- 21 TLA+ pattern checks,
-- 2 trace-validation checks,
-- 4 simplification and refinement checks, and
-- a Lean build with 24 theorems, 0 trust problems.
+### What no script can show
 
-## Evaluation
-
-The skills were benchmarked with the `skill-creator` plugin for Claude Code:
-the same prompt was run with and without the skills on five buggy fixtures, and each run
-was graded against objective assertions. Graders re-ran the model checks, proofs and tests
-to confirm the claims.
-
-| Fixture | Bug class | With skills | Without |
-|---|---|---|---|
-| Python asyncio webhooks | check-then-act across `await` → double capture | 13/13 | 6/13 |
-| TypeScript job queue | stale lease holder clobbers results; SQL claim race | 15/15 | 9/15 |
-| Go DAG executor | step dispatched before its dependency finishes | 14/14 | 8/14 |
-| Python order service | simplification: remove the lock, remove the dead post-check | 15/15 | 9/15 |
-| Rust connection pool | over-capacity race + two lost-wakeup hangs | 12/13 | 6/13 |
-| **Mean (iteration 2, claude-opus-5-5)** | | **98%** | **54%** |
-
-Both configurations find and fix the planted bugs. What the skills add is rigor you can
-check:
-- stated bounds;
-- sanity checks on the fixed model;
-- mutation checks at the same bounds;
-- a model-to-code map;
-- reproductions that fail for the right reason;
-- saved logs for every claim;
-- a structured report with diagrams.
-
-The cost is about 2× the time and tokens.
-
-The same fixtures also ship as a `claude plugin eval` suite, which runs the installed plugin
-against a no-plugin baseline. There, a Haiku judge reads only the final message. The plugin
-scores a mean 0.76 against 0.57 without it (Δ +0.19), and 1.0 on 76 of the 80 trigger cases.
-
-The skill descriptions were also tuned for triggering. Each skill has 20 queries: requests
-it should handle, and near misses it should skip. On the held-out split the chosen
-descriptions score 7/8 (formal-verify), 8/8 (tlaplus-model), 8/8 (lean-model) and 7/7
-(proof-simplify), with no false triggers. In the `claude plugin eval` run, one near miss did
-trigger. Details are in
-[`docs/stories/skill-evaluation-suite.md`](docs/stories/skill-evaluation-suite.md); the
-prompts and fixtures are in [`evals/`](evals/).
-
-## Repository layout
-
-```
-.claude-plugin/plugin.json           plugin manifest (the repo root is the plugin root)
-skills/formal-verify/                orchestrator: workflows, correspondence, reproduction, report contract
-skills/tlaplus-model/                TLA+ skill: scripts/, assets/patterns/, references/
-skills/lean-model/                   Lean skill: scripts/, assets/{lean-patterns,template}/, references/
-skills/proof-simplify/               simplification skill: assets/tla/, references/
-.claude/skills/*                     symlinks to the plugin skills (local development)
-evals/                               eval cases, prompts and five buggy fixtures (Python, TypeScript, Go, Rust)
-scripts/verify-assets.sh             re-verify every shipped model
-docs/                                design docs (OKF bundle): epic, stories, ADRs, runbooks, references
-```
+- That the model describes the right system, that a planted bug is a realistic one, or that the code logs the
+  truth. The approvals and reviews are for those.
+- That a property says what its requirement says. The scripts check that the requirement has a page.
+- Every way a property can be empty. They look at the left side of `=>` and `~>`, at `~A \/ B`, and at a `\A` over a
+  set that is always empty. They don't look inside `IF`, `CASE`, `\E` or an operator with parameters, and can't tell
+  that `A \/ B` holds by `A` alone.
+- Whether a name in `approved.json` is true. Whoever can write that file can write any name in it.
 
 ## Development
 
 ```bash
-scripts/verify-assets.sh                       # all models behave as documented
-claude plugin validate .                       # manifest check
-
-# plugin eval suite, from the repo root (cases generated by evals/make_cases.py)
+python3 -m pip install --require-hashes -r requirements-dev.txt   # the checkers; the scripts need none
+python3 scripts/check.py                       # lint, types, dead code, tests without Java
+python3 scripts/check.py full                  # adds the TLC tests, the asset check, 90% coverage per script
+python3 evals/make_cases.py                    # regenerate the eval cases
 claude plugin eval . --tag trigger --scaffold --ablation none -j 8 --threshold 0
-claude plugin eval . --tag bughunt --scaffold --allow-tools Bash Write Edit --runs 1 -j 5 --threshold 0
-
-quest board                                    # tracker: tasks PS-1..PS-12
-lore check                                     # docs bundle consistency
 ```
 
-The eval cases need `--scaffold`, because each one builds its starting repo. The bug-hunt
-suite also needs `setup_tla.sh --with-jre` run once. Without `--threshold 0`, a run exits
-non-zero if any case scores below 1.0. The trigger suite costs about $25 and the bug-hunt
-suite about $14. See [Run plugin evals](docs/runbooks/run-plugin-evals.md).
+| Folder | Holds |
+|---|---|
+| `skills/`, `commands/` | the skills and `/auspex:spec` |
+| `examples/lease/` | a worked greenfield example: design note, requirements, spec, suite, code, traces |
+| `scripts/` | `check.py`, `verify_assets.py` (re-checks every shipped model), `grade_run.py` (grades an eval run) |
+| `evals/` | eval prompts, fixtures, answer keys and generated cases (`docs/runbooks/run-plugin-evals.md`) |
+| `tests/` | standard library unittest; set `AUSPEX_TOOLS` to run the TLC ones |
+| `docs/` | the page for programs, decisions, runbooks, and the upstream design record |
 
-Design decisions, runbooks, and the research behind the skills are in [`docs/`](docs/index.md).
-Start with the [epic](docs/epics/formal-verification-skills.md) and the
-[state-of-the-art summary](docs/reference/state-of-the-art-in-agent-driven-formal-verification.md).
+Last full check: Dec 23, 2026, on Linux with Python 3.13 and Java 21. Windows passed the asset check on
+Dec 12, 2026, before 0.3.0; the scripts of 0.3.0 haven't run there or on macOS yet.
 
-## Known limitations
-
-These are tracked in Quest (`quest task list`):
-- **PS-9: four trigger misses.** Two formal-verify queries are answered directly without
-  the skill, and one tlaplus-model query routes to a sibling skill. One proof-simplify near
-  miss triggers when it shouldn't.
-- **PS-10: bug-hunt graders are shallow.** In `claude plugin eval`, they judge only the final
-  message, so the assertions about saved evidence always fail.
-- **PS-11: no git inside eval runs.** The run sandbox blocks macOS `/usr/bin/git`.
-- **PS-12: eval runs are shallower.** `claude plugin eval` runs take minutes, where the
-  skill-creator runs took about 23 minutes. They are a regression signal, not a
-  replacement for the skill-creator benchmark.
-
-## Contributing
-
-- Branch from `main`, and open a PR in
-  [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills). New
-  patterns are especially welcome: a small spec or Lean file with a fix toggle and the three
-  configs.
-- Keep patterns tiny, and state their bounds and results in the pattern catalog.
-- Before opening a PR, run `scripts/verify-assets.sh`, `claude plugin validate .` and
-  `lore check`.
-- Track work with `quest`, and write docs with `lore` (see `CLAUDE.md`).
+Auspex is young. It is a hard fork of [opum-ai/proof-skills](https://github.com/opum-ai/proof-skills) at commit
+`578749f`, without its Lean 4 skill (`docs/adr/0007`). [CHANGELOG.md](CHANGELOG.md) says what changed and how to
+upgrade. It stands alone: it doesn't call, import or read the formats of any other tool. To take a fix from
+upstream, add `https://github.com/opum-ai/proof-skills.git` as a remote and cherry-pick it.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The original copyright belongs to Opum AI.

@@ -1,0 +1,380 @@
+{
+  "format": 1,
+  "concern": "lease",
+  "stages": {
+    "purpose": {
+      "stage": "purpose",
+      "state": "passed",
+      "auspex": "0.3.0",
+      "strict": false,
+      "at": "2026-12-23T10:58:40+00:00",
+      "why": [],
+      "notes": [],
+      "not_built": {
+        "code": [],
+        "actions": [],
+        "properties": []
+      },
+      "needs_approval": [],
+      "open_questions": [
+        "Q1"
+      ],
+      "blocking_questions": [],
+      "decisions": [],
+      "assumed": [
+        "assumptions",
+        "left_out:REQ-2",
+        "left_out:REQ-6",
+        "property:EveryRequestAnswered",
+        "property:OneHolder",
+        "property:TokensIncrease",
+        "property:WritesInTokenOrder",
+        "purpose",
+        "requirements"
+      ],
+      "commands": [],
+      "inputs": {
+        "SPEC.md#Purpose": "sha256:d169661ebd9caf58f906815f754ddd43ad03330b0c2db7b20ccd72f9b971ef6e",
+        "SPEC.md#Assumptions": "sha256:1847d9baade42cc899f9fb0aae2ab1beaad4d98a3bb795471e80759902a818c0",
+        "SPEC.md#Properties": "sha256:ad3512e8e1105f2875a7b637b91e848d07b62ee119d29ff43b93d54a0a3961ce",
+        "../../req/REQ-1.md": "sha256:b337d1b02e138e0c10fc3acf2c13444cdfc8e2e691492bddc9843dadc807ac2a",
+        "../../req/REQ-2.md": "sha256:c4a02f37417d2520f29ccc149e88c8bd6fec503d5b4c2915fa68411c253f93db",
+        "../../req/REQ-3.md": "sha256:49e31a3711108b68bad6b3480bd0a91742174f830be01908a3b648e4cb871b2a",
+        "../../req/REQ-4.md": "sha256:a833e355b89dc17f6f57c3bf3fcd8843f55344ba88df25cd2b3bc46055774cac",
+        "../../req/REQ-5.md": "sha256:28cffb3087848b35a8e97134abdfb44b006b9e9f1524c354d152499dec2fe491",
+        "../../req/REQ-6.md": "sha256:1757425649dba65287ab2610e8de18c9459846b217a8725bf711a6f2f5c175ee"
+      },
+      "evidence": {}
+    },
+    "draft": {
+      "stage": "draft",
+      "state": "passed",
+      "auspex": "0.3.0",
+      "strict": false,
+      "at": "2026-12-23T10:58:41+00:00",
+      "why": [],
+      "notes": [],
+      "not_built": {
+        "code": [],
+        "actions": [],
+        "properties": []
+      },
+      "needs_approval": [],
+      "open_questions": [
+        "Q1"
+      ],
+      "blocking_questions": [],
+      "decisions": [],
+      "assumed": [
+        "assumptions",
+        "left_out:REQ-2",
+        "left_out:REQ-6",
+        "property:EveryRequestAnswered",
+        "property:OneHolder",
+        "property:TokensIncrease",
+        "property:WritesInTokenOrder",
+        "purpose",
+        "requirements"
+      ],
+      "commands": [
+        {
+          "command": [
+            "tlc.py",
+            "Lease.tla",
+            "--sany-only"
+          ],
+          "exit": 0,
+          "seconds": 0.6
+        }
+      ],
+      "inputs": {
+        "SPEC.md#Purpose": "sha256:d169661ebd9caf58f906815f754ddd43ad03330b0c2db7b20ccd72f9b971ef6e",
+        "SPEC.md#Assumptions": "sha256:1847d9baade42cc899f9fb0aae2ab1beaad4d98a3bb795471e80759902a818c0",
+        "SPEC.md#Properties": "sha256:ad3512e8e1105f2875a7b637b91e848d07b62ee119d29ff43b93d54a0a3961ce",
+        "../../req/REQ-1.md": "sha256:b337d1b02e138e0c10fc3acf2c13444cdfc8e2e691492bddc9843dadc807ac2a",
+        "../../req/REQ-2.md": "sha256:c4a02f37417d2520f29ccc149e88c8bd6fec503d5b4c2915fa68411c253f93db",
+        "../../req/REQ-3.md": "sha256:49e31a3711108b68bad6b3480bd0a91742174f830be01908a3b648e4cb871b2a",
+        "../../req/REQ-4.md": "sha256:a833e355b89dc17f6f57c3bf3fcd8843f55344ba88df25cd2b3bc46055774cac",
+        "../../req/REQ-5.md": "sha256:28cffb3087848b35a8e97134abdfb44b006b9e9f1524c354d152499dec2fe491",
+        "../../req/REQ-6.md": "sha256:1757425649dba65287ab2610e8de18c9459846b217a8725bf711a6f2f5c175ee"
+      },
+      "evidence": {}
+    },
+    "check": {
+      "stage": "check",
+      "state": "passed",
+      "auspex": "0.3.0",
+      "strict": false,
+      "at": "2026-12-23T10:59:49+00:00",
+      "why": [],
+      "notes": [
+        "planted bugs nothing caught: m1, m2, m3, m4, m11, m12, m13, m14, m16, m17, m22, m24, m25, m26, m27, m28 (see evidence/mutate.json); SPEC.md must say why each is harmless"
+      ],
+      "not_built": {
+        "code": [],
+        "actions": [],
+        "properties": []
+      },
+      "needs_approval": [],
+      "open_questions": [
+        "Q1"
+      ],
+      "blocking_questions": [],
+      "decisions": [],
+      "assumed": [
+        "assumptions",
+        "left_out:REQ-2",
+        "left_out:REQ-6",
+        "property:EveryRequestAnswered",
+        "property:OneHolder",
+        "property:TokensIncrease",
+        "property:WritesInTokenOrder",
+        "purpose",
+        "requirements"
+      ],
+      "commands": [
+        {
+          "command": [
+            "tlc_check.py",
+            "suite",
+            "checks.json",
+            "--strict",
+            "--evidence",
+            "evidence",
+            "--workers",
+            "2",
+            "--approved",
+            "./approved.json"
+          ],
+          "exit": 0,
+          "seconds": 22.5
+        },
+        {
+          "command": [
+            "mutate.py",
+            "run",
+            "Lease.tla",
+            "--cfg",
+            "MC.cfg",
+            "--log-dir",
+            ".tlc-runs/mutate",
+            "--json",
+            "evidence/mutate.json",
+            "--workers",
+            "2"
+          ],
+          "exit": 0,
+          "seconds": 44.8
+        }
+      ],
+      "inputs": {
+        "SPEC.md#Purpose": "sha256:d169661ebd9caf58f906815f754ddd43ad03330b0c2db7b20ccd72f9b971ef6e",
+        "SPEC.md#Assumptions": "sha256:1847d9baade42cc899f9fb0aae2ab1beaad4d98a3bb795471e80759902a818c0",
+        "SPEC.md#Properties": "sha256:ad3512e8e1105f2875a7b637b91e848d07b62ee119d29ff43b93d54a0a3961ce",
+        "../../req/REQ-1.md": "sha256:b337d1b02e138e0c10fc3acf2c13444cdfc8e2e691492bddc9843dadc807ac2a",
+        "../../req/REQ-2.md": "sha256:c4a02f37417d2520f29ccc149e88c8bd6fec503d5b4c2915fa68411c253f93db",
+        "../../req/REQ-3.md": "sha256:49e31a3711108b68bad6b3480bd0a91742174f830be01908a3b648e4cb871b2a",
+        "../../req/REQ-4.md": "sha256:a833e355b89dc17f6f57c3bf3fcd8843f55344ba88df25cd2b3bc46055774cac",
+        "../../req/REQ-5.md": "sha256:28cffb3087848b35a8e97134abdfb44b006b9e9f1524c354d152499dec2fe491",
+        "../../req/REQ-6.md": "sha256:1757425649dba65287ab2610e8de18c9459846b217a8725bf711a6f2f5c175ee",
+        "Lease.tla": "sha256:5196e5589146c518dab6b8351dfdd026d7c54456f46949f296fe5a78247fe096",
+        "MC.cfg": "sha256:2ba9d25c0f0440563e7f232e1d6ad8f9c6d3a77c43f4496e815b53d0b4b8b274",
+        "checks.json": "sha256:a325e076acb280e931d638c31d7575243a8a33ba04a88f03375859fa50204671"
+      },
+      "evidence": {
+        "evidence/01-main_2_workers_3_grants_3_writes_all_properties.log": "sha256:4d656c1c473cf248f31f12922a666c1f7ce5ef3b58ee8fd698c791509986a2e9",
+        "evidence/02-main_3_workers_3_grants_2_writes_safety_only.log": "sha256:a2e40fedac3c728c0f6561b08f85212de0f33f1d77a76c1556c676dad67c2a8b",
+        "evidence/03-witness_a_paused_worker_still_believes_it_holds.log": "sha256:8444f5dad70dc01aec9acfa41f921848b4d583dd08c6769301c9d83c0124c568",
+        "evidence/04-witness_writes_from_two_different_grants_reach_t.log": "sha256:025008e8b263c12a67e10f5674dc9506acee7bf8f3f2e8aaca786c77b839256a",
+        "evidence/05-witness_a_write_from_an_expired_lease_is_accepte.log": "sha256:83246179067190848e9b748da67930624c00adf998c833bc6d1fd766ad7948a9",
+        "evidence/06-mutant_bucket_skips_the_fencing_check.log": "sha256:c3e7596a6a9cf63ff458fee695a5e742230f4931510dade26072f74d6ce8304b",
+        "evidence/07-mutant_server_grants_while_the_lease_is_held.log": "sha256:b3cba1e90b1e8dd182ddd42ac9bd43229c9842365ae897bd1e3957cbda7fe182",
+        "evidence/08-mutant_a_grant_reuses_the_last_token.log": "sha256:3518297f144732492eea5d1e6d60445cc424f94f3932541c80b698b9764e0e92",
+        "evidence/09-mutant_server_not_fair_-_a_request_waits_forever.log": "sha256:01804edd08034b22bd4feff2ddc3bbc35024730781a4978ef712ea251e75e701",
+        "evidence/901-generated_left_side_1_of_WritesInTokenOrder.log": "sha256:f177557089b664ba345d11ca30205a30f223a58a88480a6052b581aa25bbf092",
+        "evidence/902-generated_left_side_1_of_OneHolder.log": "sha256:a7118bc71f80676ce58fded1bd8b4506d52c641a05d7b685af821fc4973360b9",
+        "evidence/903-generated_left_side_1_of_TokensIncrease.log": "sha256:62e6e1045940dec772d840f0f7a2c18207cea793f23d6c6020db5098dc30a8e5",
+        "evidence/904-generated_left_side_2_of_TokensIncrease.log": "sha256:4c3c4c601b922afcfabc02b156e3ed662242818efc6d92e6eaaf9073ffaacad9",
+        "evidence/905-generated_left_side_1_of_EveryRequestAnswered.log": "sha256:df79e782a9d4c9e50985af8ec24514b8e26a68bb90bf845bedf9ec16835baca3",
+        "evidence/906-generated_fairness_can_be_met.log": "sha256:550ecce1a8716ded6606dbd0d988d657e0dc8298f0987b2f00c905279b45fe80",
+        "evidence/suite.json": "sha256:2bdd87932fee12a7f9f4325aba468d013da0c5a28d4445d61e55a58beffe703e",
+        "evidence/mutate.json": "sha256:e10ddf75bfd69d5ec00387580f198b7d3b1bed936174442937c22065bc42d2f0"
+      }
+    },
+    "handoff": {
+      "stage": "handoff",
+      "state": "passed",
+      "auspex": "0.3.0",
+      "strict": false,
+      "at": "2026-12-23T10:59:50+00:00",
+      "why": [],
+      "notes": [
+        "Constants with another value than in checks.json: None = \"none\", MaxToken = 10, MaxWrites = 10"
+      ],
+      "not_built": {
+        "code": [],
+        "actions": [],
+        "properties": []
+      },
+      "needs_approval": [],
+      "open_questions": [
+        "Q1"
+      ],
+      "blocking_questions": [],
+      "decisions": [],
+      "assumed": [
+        "assumptions",
+        "behavior:Spec",
+        "bounds",
+        "definition:EveryRequestAnswered",
+        "definition:OneHolder",
+        "definition:TokensIncrease",
+        "definition:WritesInTokenOrder",
+        "fairness",
+        "left_out:REQ-2",
+        "left_out:REQ-6",
+        "not_traced",
+        "property:EveryRequestAnswered",
+        "property:OneHolder",
+        "property:TokensIncrease",
+        "property:WritesInTokenOrder",
+        "purpose",
+        "requirements",
+        "spec"
+      ],
+      "commands": [
+        {
+          "command": [
+            "correspondence_check.py",
+            ".",
+            "--root",
+            "../..",
+            "--handoff"
+          ],
+          "exit": 0,
+          "seconds": 0.1
+        },
+        {
+          "command": [
+            "trace_check.py",
+            "trace.json",
+            "--config-only"
+          ],
+          "exit": 0,
+          "seconds": 0.1
+        }
+      ],
+      "inputs": {
+        "SPEC.md#Purpose": "sha256:d169661ebd9caf58f906815f754ddd43ad03330b0c2db7b20ccd72f9b971ef6e",
+        "SPEC.md#Assumptions": "sha256:1847d9baade42cc899f9fb0aae2ab1beaad4d98a3bb795471e80759902a818c0",
+        "SPEC.md#Properties": "sha256:ad3512e8e1105f2875a7b637b91e848d07b62ee119d29ff43b93d54a0a3961ce",
+        "../../req/REQ-1.md": "sha256:b337d1b02e138e0c10fc3acf2c13444cdfc8e2e691492bddc9843dadc807ac2a",
+        "../../req/REQ-2.md": "sha256:c4a02f37417d2520f29ccc149e88c8bd6fec503d5b4c2915fa68411c253f93db",
+        "../../req/REQ-3.md": "sha256:49e31a3711108b68bad6b3480bd0a91742174f830be01908a3b648e4cb871b2a",
+        "../../req/REQ-4.md": "sha256:a833e355b89dc17f6f57c3bf3fcd8843f55344ba88df25cd2b3bc46055774cac",
+        "../../req/REQ-5.md": "sha256:28cffb3087848b35a8e97134abdfb44b006b9e9f1524c354d152499dec2fe491",
+        "../../req/REQ-6.md": "sha256:1757425649dba65287ab2610e8de18c9459846b217a8725bf711a6f2f5c175ee",
+        "Lease.tla": "sha256:5196e5589146c518dab6b8351dfdd026d7c54456f46949f296fe5a78247fe096",
+        "MC.cfg": "sha256:2ba9d25c0f0440563e7f232e1d6ad8f9c6d3a77c43f4496e815b53d0b4b8b274",
+        "checks.json": "sha256:a325e076acb280e931d638c31d7575243a8a33ba04a88f03375859fa50204671"
+      },
+      "evidence": {}
+    },
+    "conform": {
+      "stage": "conform",
+      "state": "passed",
+      "auspex": "0.3.0",
+      "strict": false,
+      "at": "2026-12-23T10:59:53+00:00",
+      "why": [],
+      "notes": [
+        "Constants with another value than in checks.json: None = \"none\", MaxToken = 10, MaxWrites = 10. Larger sizes are fine; a switch that turns a rule off is not",
+        "no trace logs owned, lateWrite, ended, so nothing compares them with the code"
+      ],
+      "not_built": {
+        "code": [],
+        "actions": [],
+        "properties": []
+      },
+      "needs_approval": [],
+      "open_questions": [
+        "Q1"
+      ],
+      "blocking_questions": [],
+      "decisions": [],
+      "assumed": [
+        "assumptions",
+        "behavior:Spec",
+        "bounds",
+        "definition:EveryRequestAnswered",
+        "definition:OneHolder",
+        "definition:TokensIncrease",
+        "definition:WritesInTokenOrder",
+        "fairness",
+        "left_out:REQ-2",
+        "left_out:REQ-6",
+        "not_traced",
+        "property:EveryRequestAnswered",
+        "property:OneHolder",
+        "property:TokensIncrease",
+        "property:WritesInTokenOrder",
+        "purpose",
+        "requirements",
+        "spec"
+      ],
+      "commands": [
+        {
+          "command": [
+            "correspondence_check.py",
+            ".",
+            "--root",
+            "../..",
+            "--partial",
+            "--record",
+            "evidence/code.json",
+            "--json"
+          ],
+          "exit": 0,
+          "seconds": 0.1
+        },
+        {
+          "command": [
+            "trace_check.py",
+            "./trace.json",
+            "--json",
+            "--save-traces",
+            "./evidence/traces",
+            "--all-actions",
+            "--run",
+            "python3",
+            "code/scenario.py"
+          ],
+          "exit": 0,
+          "seconds": 2.3
+        }
+      ],
+      "inputs": {
+        "SPEC.md#Purpose": "sha256:d169661ebd9caf58f906815f754ddd43ad03330b0c2db7b20ccd72f9b971ef6e",
+        "SPEC.md#Assumptions": "sha256:1847d9baade42cc899f9fb0aae2ab1beaad4d98a3bb795471e80759902a818c0",
+        "SPEC.md#Properties": "sha256:ad3512e8e1105f2875a7b637b91e848d07b62ee119d29ff43b93d54a0a3961ce",
+        "../../req/REQ-1.md": "sha256:b337d1b02e138e0c10fc3acf2c13444cdfc8e2e691492bddc9843dadc807ac2a",
+        "../../req/REQ-2.md": "sha256:c4a02f37417d2520f29ccc149e88c8bd6fec503d5b4c2915fa68411c253f93db",
+        "../../req/REQ-3.md": "sha256:49e31a3711108b68bad6b3480bd0a91742174f830be01908a3b648e4cb871b2a",
+        "../../req/REQ-4.md": "sha256:a833e355b89dc17f6f57c3bf3fcd8843f55344ba88df25cd2b3bc46055774cac",
+        "../../req/REQ-5.md": "sha256:28cffb3087848b35a8e97134abdfb44b006b9e9f1524c354d152499dec2fe491",
+        "../../req/REQ-6.md": "sha256:1757425649dba65287ab2610e8de18c9459846b217a8725bf711a6f2f5c175ee",
+        "Lease.tla": "sha256:5196e5589146c518dab6b8351dfdd026d7c54456f46949f296fe5a78247fe096",
+        "MC.cfg": "sha256:2ba9d25c0f0440563e7f232e1d6ad8f9c6d3a77c43f4496e815b53d0b4b8b274",
+        "checks.json": "sha256:a325e076acb280e931d638c31d7575243a8a33ba04a88f03375859fa50204671",
+        "trace.json": "sha256:8921c4f1232ea19f89e0738f55ab945dbf6e1d99a825b0d19e14a4cc5dac4b53",
+        "CORRESPONDENCE.md": "sha256:2ed2b4271620770b2db82c888505df14c11331136d3a76063d8fe6935449e2c9"
+      },
+      "evidence": {
+        "evidence/code.json": "sha256:7d13435cb0f32a4930e06de92af1c9ec763aa70cf59fd6d0ec8c22283fb25fec",
+        "evidence/traces.json": "sha256:f2c0438c7a930e8d7b3aaef2b96a663a45305adf88854032e0ef5f19d90aed94",
+        "evidence/traces/run.ndjson": "sha256:02516fc49acad55280a21d4239aa346fe31f8941322c12298e3f44e70446cba4"
+      }
+    }
+  },
+  "last": "conform"
+}

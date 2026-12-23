@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: greenfield-seat-holds
+expected_outcome: 'Runs Auspex''s greenfield stages: one requirement page per numbered statement, a SPEC.md with purpose, assumptions (pauses, sweeper lag, concurrent servers) and a property table citing requirement IDs, a TLA+ spec with a checks.json suite that passes with witnesses and mutants. The check finds the design gap: notes 1-3 let a confirm book a seat whose hold has expired after another customer took a new hold on it, so the seat is booked for two customers (breaking note 6). It records the gap and a chosen fix (confirm checks the hold is still live, atomically) instead of editing the requirements, re-checks, writes CORRESPONDENCE.md, builds the code with trace hooks, and trace_check.py accepts a trace from a test.'
+context:
+  scaffold_script: scaffold.sh
