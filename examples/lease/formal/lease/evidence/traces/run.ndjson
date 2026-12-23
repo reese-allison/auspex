@@ -1,4 +1,4 @@
-{"auspex_trace": 1, "helper": "python", "name": "", "run": "0701dc2c9692bf92"}
+{"auspex_trace": 1, "helper": "python", "name": "", "run": "44b8b2298cd8f0e4"}
 {"action": "Request", "args": {"w": "w1"}, "vars": {"pending": ["w1"]}}
 {"action": "Grant", "args": {"w": "w1"}, "vars": {"holder": "w1", "pending": [], "token": 1}}
 {"action": "Write", "args": {"w": "w1"}, "vars": {"lastToken": 1, "log": [1]}}

@@ -1,12 +1,12 @@
 TLC2 Version 2026.03.19.000345 (rev: 30a4862)
-Running breadth-first search Model-Checking with fp 27 and seed 8326770105645619119
+Running breadth-first search Model-Checking with fp 102 and seed -4096030861168683330
 Linting of module TLCExt
 Linting of module _TLCTrace
 Linting of module Lease
-Starting... (2026-12-23 10:58:50)
+Starting... (2026-12-23 13:40:12)
 Implied-temporal checking--satisfiability problem has 2 branches.
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-23 10:58:50.
+Finished computing initial states: 1 distinct state generated at 2026-12-23 13:40:12.
 Error: Action property OneHolder is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -59,7 +59,7 @@ State 5: <Grant(w2) line 52, col 5 to line 59, col 46 of module Lease>
 /\ lastToken = 0
 /\ log = <<>>
 
-30 states generated, 22 distinct states found, 9 states left on queue.
+24 states generated, 19 distinct states found, 8 states left on queue.
 The depth of the complete state graph search is 5.
-Finished in 00s at (2026-12-23 10:58:50)
-Trace exploration spec path: ./Lease_TTrace_1798023529.tla
+Finished in 01s at (2026-12-23 13:40:13)
+Trace exploration spec path: ./Lease_TTrace_1798033211.tla

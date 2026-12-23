@@ -1,15 +1,15 @@
 TLC2 Version 2026.03.19.000345 (rev: 30a4862)
-Running breadth-first search Model-Checking with fp 78 and seed -2704792202077821300
+Running breadth-first search Model-Checking with fp 121 and seed 6953640390505327152
 Linting of module Lease
 Linting of module TLCExt
 Linting of module _TLCTrace
 Linting of module AuspexGenerated
-Starting... (2026-12-23 10:59:03)
+Starting... (2026-12-23 13:40:34)
 Implied-temporal checking--satisfiability problem has 1 branches.
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-23 10:59:03.
-Progress(16) at 2026-12-23 10:59:03: 3,837 states generated, 1,332 distinct states found, 0 states left on queue.
-Checking temporal properties for the complete state space with 1332 total distinct states at (2026-12-23 10:59:03)
+Finished computing initial states: 1 distinct state generated at 2026-12-23 13:40:34.
+Progress(16) at 2026-12-23 13:40:35: 3,837 states generated, 1,332 distinct states found, 0 states left on queue.
+Checking temporal properties for the complete state space with 1332 total distinct states at (2026-12-23 13:40:35)
 Error: Temporal properties were violated.
 
 Error: The following behavior constitutes a counter-example:
@@ -24,9 +24,9 @@ State 1: <Initial predicate>
 /\ lastToken = 0
 /\ log = <<>>
 
-State 2: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+State 2: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
 /\ holder = None
-/\ pending = {w1}
+/\ pending = {w2}
 /\ lateWrite = FALSE
 /\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
@@ -34,170 +34,120 @@ State 2: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
 /\ lastToken = 0
 /\ log = <<>>
 
-State 3: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
-/\ holder = w1
+State 3: <Grant(w2) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w2
 /\ pending = {}
 /\ lateWrite = FALSE
-/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ owned = (w1 :> 0 @@ w2 :> 1)
 /\ ended = FALSE
 /\ token = 1
 /\ lastToken = 0
 /\ log = <<>>
 
-State 4: <Release(w1) line 92, col 5 to line 96, col 62 of module Lease>
-/\ holder = None
+State 4: <Write(w2) line 79, col 5 to line 88, col 50 of module Lease>
+/\ holder = w2
 /\ pending = {}
 /\ lateWrite = FALSE
-/\ owned = (w1 :> 0 @@ w2 :> 0)
-/\ ended = TRUE
+/\ owned = (w1 :> 0 @@ w2 :> 1)
+/\ ended = FALSE
 /\ token = 1
-/\ lastToken = 0
-/\ log = <<>>
+/\ lastToken = 1
+/\ log = <<1>>
 
 State 5: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = w2
+/\ pending = {w1}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 1)
+/\ ended = FALSE
+/\ token = 1
+/\ lastToken = 1
+/\ log = <<1>>
+
+State 6: <Release(w2) line 92, col 5 to line 96, col 62 of module Lease>
 /\ holder = None
 /\ pending = {w1}
 /\ lateWrite = FALSE
 /\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
 /\ token = 1
-/\ lastToken = 0
-/\ log = <<>>
+/\ lastToken = 1
+/\ log = <<1>>
 
-State 6: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
+State 7: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
 /\ holder = None
 /\ pending = {w1, w2}
 /\ lateWrite = FALSE
 /\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
 /\ token = 1
-/\ lastToken = 0
-/\ log = <<>>
+/\ lastToken = 1
+/\ log = <<1>>
 
-State 7: <Grant(w2) line 52, col 5 to line 60, col 46 of module Lease>
+State 8: <Grant(w2) line 52, col 5 to line 60, col 46 of module Lease>
 /\ holder = w2
 /\ pending = {w1}
 /\ lateWrite = FALSE
 /\ owned = (w1 :> 0 @@ w2 :> 2)
 /\ ended = FALSE
 /\ token = 2
-/\ lastToken = 0
-/\ log = <<>>
+/\ lastToken = 1
+/\ log = <<1>>
 
-State 8: <Write(w2) line 79, col 5 to line 88, col 50 of module Lease>
-/\ holder = w2
-/\ pending = {w1}
-/\ lateWrite = FALSE
-/\ owned = (w1 :> 0 @@ w2 :> 2)
-/\ ended = FALSE
-/\ token = 2
-/\ lastToken = 2
-/\ log = <<2>>
-
-State 9: <Expire line 71, col 5 to line 74, col 69 of module Lease>
+State 9: <Release(w2) line 92, col 5 to line 96, col 62 of module Lease>
 /\ holder = None
 /\ pending = {w1}
 /\ lateWrite = FALSE
-/\ owned = (w1 :> 0 @@ w2 :> 2)
+/\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
 /\ token = 2
-/\ lastToken = 2
-/\ log = <<2>>
+/\ lastToken = 1
+/\ log = <<1>>
 
-State 10: <Write(w2) line 79, col 5 to line 88, col 50 of module Lease>
-/\ holder = None
-/\ pending = {w1}
-/\ lateWrite = FALSE
-/\ owned = (w1 :> 0 @@ w2 :> 2)
-/\ ended = TRUE
-/\ token = 2
-/\ lastToken = 2
-/\ log = <<2, 2>>
-
-State 11: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+State 10: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
 /\ holder = w1
 /\ pending = {}
 /\ lateWrite = FALSE
-/\ owned = (w1 :> 3 @@ w2 :> 2)
+/\ owned = (w1 :> 3 @@ w2 :> 0)
 /\ ended = FALSE
 /\ token = 3
-/\ lastToken = 2
-/\ log = <<2, 2>>
+/\ lastToken = 1
+/\ log = <<1>>
 
-State 12: <Release(w1) line 92, col 5 to line 96, col 62 of module Lease>
+State 11: <Release(w1) line 92, col 5 to line 96, col 62 of module Lease>
 /\ holder = None
 /\ pending = {}
 /\ lateWrite = FALSE
-/\ owned = (w1 :> 0 @@ w2 :> 2)
-/\ ended = TRUE
-/\ token = 3
-/\ lastToken = 2
-/\ log = <<2, 2>>
-
-State 13: <Write(w2) line 79, col 5 to line 88, col 50 of module Lease>
-/\ holder = None
-/\ pending = {}
-/\ lateWrite = TRUE
-/\ owned = (w1 :> 0 @@ w2 :> 2)
-/\ ended = TRUE
-/\ token = 3
-/\ lastToken = 2
-/\ log = <<2, 2, 2>>
-
-State 14: <Release(w2) line 92, col 5 to line 96, col 62 of module Lease>
-/\ holder = None
-/\ pending = {}
-/\ lateWrite = TRUE
 /\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
 /\ token = 3
-/\ lastToken = 2
-/\ log = <<2, 2, 2>>
+/\ lastToken = 1
+/\ log = <<1>>
 
-State 15: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
-/\ holder = None
-/\ pending = {w2}
-/\ lateWrite = TRUE
-/\ owned = (w1 :> 0 @@ w2 :> 0)
-/\ ended = TRUE
-/\ token = 3
-/\ lastToken = 2
-/\ log = <<2, 2, 2>>
-
-State 16: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
-/\ holder = None
-/\ pending = {w1, w2}
-/\ lateWrite = TRUE
-/\ owned = (w1 :> 0 @@ w2 :> 0)
-/\ ended = TRUE
-/\ token = 3
-/\ lastToken = 2
-/\ log = <<2, 2, 2>>
-
-State 17: <Refuse(w2) line 64, col 5 to line 67, col 75 of module Lease>
+State 12: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
 /\ holder = None
 /\ pending = {w1}
-/\ lateWrite = TRUE
+/\ lateWrite = FALSE
 /\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
 /\ token = 3
-/\ lastToken = 2
-/\ log = <<2, 2, 2>>
+/\ lastToken = 1
+/\ log = <<1>>
 
-State 18: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
+State 13: <Refuse(w1) line 64, col 5 to line 67, col 75 of module Lease>
 /\ holder = None
-/\ pending = {w1, w2}
-/\ lateWrite = TRUE
+/\ pending = {}
+/\ lateWrite = FALSE
 /\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
 /\ token = 3
-/\ lastToken = 2
-/\ log = <<2, 2, 2>>
+/\ lastToken = 1
+/\ log = <<1>>
 
-Back to state 15: <Refuse(w1) line 64, col 5 to line 67, col 75 of module Lease>
+Back to state 12: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
 
-Finished checking temporal properties in 00s at 2026-12-23 10:59:03
+Finished checking temporal properties in 00s at 2026-12-23 13:40:35
 3837 states generated, 1332 distinct states found, 0 states left on queue.
 The depth of the complete state graph search is 16.
-Finished in 01s at (2026-12-23 10:59:03)
-Trace exploration spec path: ./AuspexGenerated_TTrace_1798023542.tla
+Finished in 01s at (2026-12-23 13:40:35)
+Trace exploration spec path: ./AuspexGenerated_TTrace_1798033233.tla

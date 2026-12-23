@@ -1,12 +1,12 @@
 TLC2 Version 2026.03.19.000345 (rev: 30a4862)
-Running breadth-first search Model-Checking with fp 16 and seed -4375276145768623307
+Running breadth-first search Model-Checking with fp 82 and seed -1829809580521394055
 Linting of module TLCExt
 Linting of module _TLCTrace
 Linting of module Lease
-Starting... (2026-12-23 10:58:48)
+Starting... (2026-12-23 13:40:09)
 Implied-temporal checking--satisfiability problem has 2 branches.
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-23 10:58:49.
+Finished computing initial states: 1 distinct state generated at 2026-12-23 13:40:10.
 Error: Invariant WritesInTokenOrder is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -89,7 +89,7 @@ State 8: <Write(w1) line 79, col 5 to line 88, col 50 of module Lease>
 /\ lastToken = 1
 /\ log = <<2, 1>>
 
-189 states generated, 106 distinct states found, 44 states left on queue.
+201 states generated, 113 distinct states found, 48 states left on queue.
 The depth of the complete state graph search is 8.
-Finished in 00s at (2026-12-23 10:58:49)
-Trace exploration spec path: ./Lease_TTrace_1798023528.tla
+Finished in 01s at (2026-12-23 13:40:10)
+Trace exploration spec path: ./Lease_TTrace_1798033209.tla

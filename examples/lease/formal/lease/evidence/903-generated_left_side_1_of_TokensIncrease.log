@@ -1,12 +1,12 @@
 TLC2 Version 2026.03.19.000345 (rev: 30a4862)
-Running breadth-first search Model-Checking with fp 35 and seed -1696156968388374101
+Running breadth-first search Model-Checking with fp 112 and seed -7770232629587651412
 Linting of module Lease
 Linting of module TLCExt
 Linting of module _TLCTrace
 Linting of module AuspexGenerated
-Starting... (2026-12-23 10:59:00)
+Starting... (2026-12-23 13:40:29)
 Computing initial states...
-Finished computing initial states: 1 distinct state generated at 2026-12-23 10:59:00.
+Finished computing initial states: 1 distinct state generated at 2026-12-23 13:40:29.
 Error: Action property AuspexNever is violated.
 Error: The behavior up to this point is:
 State 1: <Initial predicate>
@@ -19,9 +19,9 @@ State 1: <Initial predicate>
 /\ lastToken = 0
 /\ log = <<>>
 
-State 2: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
+State 2: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
 /\ holder = None
-/\ pending = {w2}
+/\ pending = {w1}
 /\ lateWrite = FALSE
 /\ owned = (w1 :> 0 @@ w2 :> 0)
 /\ ended = TRUE
@@ -29,11 +29,11 @@ State 2: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
 /\ lastToken = 0
 /\ log = <<>>
 
-State 3: <Grant(w2) line 52, col 5 to line 60, col 46 of module Lease>
-/\ holder = w2
+State 3: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w1
 /\ pending = {}
 /\ lateWrite = FALSE
-/\ owned = (w1 :> 0 @@ w2 :> 1)
+/\ owned = (w1 :> 1 @@ w2 :> 0)
 /\ ended = FALSE
 /\ token = 1
 /\ lastToken = 0
@@ -41,5 +41,5 @@ State 3: <Grant(w2) line 52, col 5 to line 60, col 46 of module Lease>
 
 6 states generated, 6 distinct states found, 1 states left on queue.
 The depth of the complete state graph search is 3.
-Finished in 00s at (2026-12-23 10:59:00)
-Trace exploration spec path: ./AuspexGenerated_TTrace_1798023539.tla
+Finished in 01s at (2026-12-23 13:40:29)
+Trace exploration spec path: ./AuspexGenerated_TTrace_1798033228.tla

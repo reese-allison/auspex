@@ -3,8 +3,8 @@
   "spec": "Lease.tla",
   "ok": true,
   "strict": true,
-  "started": "2026-12-23T10:58:41+00:00",
-  "seconds": 22.3,
+  "started": "2026-12-23T13:39:57+00:00",
+  "seconds": 37.9,
   "tools": {
     "auspex": "0.3.0",
     "tlc": "Version 2026.03.19.000345 (rev: 30a4862)",
@@ -34,7 +34,7 @@
     "EveryRequestAnswered": "sha256:5aa0a295573d5daf202e9f4bd651f8c477976d87370d97dfc7faf2c88a190565",
     "Spec": "sha256:efb7dce1fb48e4f903857ed6799a55b5d499634b163c6e8aa577c0685cd8545a"
   },
-  "approved": "sha256:6db906eea94585dfa957002876211460bb6aae747275d4a976907ed17cc9d865",
+  "approved": "sha256:14e6cda7acaf8e44b0887bec663b4a7e5e5b8340510ea169971176f15927a93a",
   "results": [
     {
       "name": "main: 2 workers, 3 grants, 3 writes, all properties",
@@ -53,14 +53,14 @@
         "Workers={w1,w2}"
       ],
       "actions": {
-        "Request": 621,
-        "Grant": 185,
-        "Refuse": 665,
-        "Expire": 403,
-        "Write": 789,
-        "Release": 1587
+        "Request": 618,
+        "Grant": 184,
+        "Refuse": 664,
+        "Expire": 400,
+        "Write": 786,
+        "Release": 1584
       },
-      "seconds": 1.5,
+      "seconds": 2.9,
       "targets": [],
       "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease EveryRequestAnswered\n",
       "log_file": "01-main_2_workers_3_grants_3_writes_all_properties.log",
@@ -90,7 +90,7 @@
         "Write": 1608,
         "Release": 4296
       },
-      "seconds": 1.3,
+      "seconds": 2.1,
       "targets": [],
       "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2, w3}\n    None = None\n    MaxToken = 3\n    MaxWrites = 2\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease\n",
       "log_file": "02-main_3_workers_3_grants_2_writes_safety_only.log",
@@ -103,7 +103,7 @@
       "result": "safety",
       "exit_code": 12,
       "ok": true,
-      "distinct_states": 33,
+      "distinct_states": 48,
       "violated": [
         "W_StaleHolder"
       ],
@@ -115,7 +115,7 @@
         "Workers={w1,w2}"
       ],
       "actions": {},
-      "seconds": 0.9,
+      "seconds": 1.7,
       "targets": [],
       "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_StaleHolder\n",
       "log_file": "03-witness_a_paused_worker_still_believes_it_holds.log",
@@ -128,7 +128,7 @@
       "result": "safety",
       "exit_code": 12,
       "ok": true,
-      "distinct_states": 79,
+      "distinct_states": 87,
       "violated": [
         "W_TwoGrantsWrote"
       ],
@@ -140,7 +140,7 @@
         "Workers={w1,w2}"
       ],
       "actions": {},
-      "seconds": 0.9,
+      "seconds": 1.6,
       "targets": [],
       "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_TwoGrantsWrote\n",
       "log_file": "04-witness_writes_from_two_different_grants_reach_t.log",
@@ -153,7 +153,7 @@
       "result": "safety",
       "exit_code": 12,
       "ok": true,
-      "distinct_states": 58,
+      "distinct_states": 64,
       "violated": [
         "W_LateWriteAccepted"
       ],
@@ -165,7 +165,7 @@
         "Workers={w1,w2}"
       ],
       "actions": {},
-      "seconds": 0.9,
+      "seconds": 1.4,
       "targets": [],
       "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_LateWriteAccepted\n",
       "log_file": "05-witness_a_write_from_an_expired_lease_is_accepte.log",
@@ -178,7 +178,7 @@
       "result": "safety",
       "exit_code": 12,
       "ok": true,
-      "distinct_states": 106,
+      "distinct_states": 113,
       "violated": [
         "WritesInTokenOrder"
       ],
@@ -190,7 +190,7 @@
         "Workers={w1,w2}"
       ],
       "actions": {},
-      "seconds": 1.3,
+      "seconds": 2.4,
       "targets": [
         "WritesInTokenOrder"
       ],
@@ -205,7 +205,7 @@
       "result": "action",
       "exit_code": 13,
       "ok": true,
-      "distinct_states": 22,
+      "distinct_states": 19,
       "violated": [
         "OneHolder"
       ],
@@ -217,7 +217,7 @@
         "Workers={w1,w2}"
       ],
       "actions": {},
-      "seconds": 1.4,
+      "seconds": 2.5,
       "targets": [
         "OneHolder"
       ],
@@ -244,7 +244,7 @@
         "Workers={w1,w2}"
       ],
       "actions": {},
-      "seconds": 1.3,
+      "seconds": 2.3,
       "targets": [
         "TokensIncrease"
       ],
@@ -271,7 +271,7 @@
         "Workers={w1,w2}"
       ],
       "actions": {},
-      "seconds": 5.7,
+      "seconds": 9.3,
       "targets": [
         "EveryRequestAnswered"
       ],
@@ -296,7 +296,7 @@
       "left_side": "token' > token",
       "result": "action",
       "ok": true,
-      "distinct_states": 6,
+      "distinct_states": 4,
       "log_file": "902-generated_left_side_1_of_OneHolder.log"
     },
     {
@@ -314,7 +314,7 @@
       "left_side": "owned'[w] > owned[w]",
       "result": "action",
       "ok": true,
-      "distinct_states": 6,
+      "distinct_states": 4,
       "log_file": "904-generated_left_side_2_of_TokensIncrease.log"
     },
     {
