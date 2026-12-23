@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "code": {
+    "code/lease.py#Bucket.write": {
+      "digest": "sha256:efa39f126fbc31fd3d5ca5c2803353c79f60c46b7fda1ad574fbea211c45cd83",
+      "lines": [
+        56,
+        66
+      ]
+    },
+    "code/lease.py#LeaseServer.release": {
+      "digest": "sha256:e382bd1765f0feafeec2d65dddb3c22c2320a722494bd64759de6748993ff784",
+      "lines": [
+        43,
+        47
+      ]
+    },
+    "code/lease.py#LeaseServer.request": {
+      "digest": "sha256:7007b0b4c4b6e3d1c3ba67c6ee0038ee6a6643c94dd69e121e7a720b4b843d91",
+      "lines": [
+        25,
+        41
+      ]
+    }
+  }
+}

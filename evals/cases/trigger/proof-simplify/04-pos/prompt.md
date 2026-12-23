@@ -7,4 +7,4 @@ timeout_seconds: 150
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-our Lean proof shows the `pending` and `queued` states behave identically — can we merge them in the OrderStatus enum and delete the transitions between them?
+our TLA+ model shows the `pending` and `queued` states behave identically — can we merge them in the OrderStatus enum and delete the transitions between them?

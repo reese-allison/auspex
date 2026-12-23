@@ -6,7 +6,7 @@
 |---|---|
 | Invariant holds, but the interesting states are unreachable | Sanity invariant that must fail (`NeverAllDone`, `NoWriteHappens`) |
 | `P => Q` holds because `P` never happens | Check `~P` as an invariant; it must fail |
-| An action never fires (a guard is contradictory) | `-coverage 1`; actions with 0 distinct states |
+| An action never fires (a guard is contradictory) | `-coverage 1`; an action with 0 states generated (not 0 distinct: an action can generate states that were already seen and still fire). The coverage table goes to the log, so `tlc.py` users read it in `tlc.log` |
 | The fix "works" but the property never guarded the bug | Bug toggle: with the fix off, the property must fail |
 | Liveness holds trivially | TLC warns on trivially true liveness; also check the `<>` target is reachable |
 

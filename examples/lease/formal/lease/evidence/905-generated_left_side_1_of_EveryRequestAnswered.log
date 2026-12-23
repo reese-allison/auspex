@@ -1,0 +1,35 @@
+TLC2 Version 2026.03.19.000345 (rev: 30a4862)
+Running breadth-first search Model-Checking with fp 67 and seed 8763523994841229603
+Linting of module Lease
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module AuspexGenerated
+Starting... (2026-12-23 10:59:02)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-23 10:59:02.
+Error: Invariant AuspexNever is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ holder = None
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 2: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = None
+/\ pending = {w1}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+2 states generated, 2 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-12-23 10:59:02)
+Trace exploration spec path: ./AuspexGenerated_TTrace_1798023541.tla

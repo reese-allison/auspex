@@ -1,0 +1,12 @@
+{
+  "spec": "Lease.tla",
+  "constants": {
+    "Workers": "{\"w1\", \"w2\"}",
+    "None": "\"none\"",
+    "MaxToken": "10",
+    "MaxWrites": "10"
+  },
+  "sets": ["pending"],
+  "free_actions": ["Expire"],
+  "free_budget": 1
+}

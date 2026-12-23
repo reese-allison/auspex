@@ -1,0 +1,133 @@
+TLC2 Version 2026.03.19.000345 (rev: 30a4862)
+Running breadth-first search Model-Checking with fp 125 and seed 238150920707403413
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module Lease
+Starting... (2026-12-23 10:58:53)
+Implied-temporal checking--satisfiability problem has 2 branches.
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-23 10:58:53.
+Progress(16) at 2026-12-23 10:58:53: 3,837 states generated, 1,332 distinct states found, 0 states left on queue.
+Checking 2 branches of temporal properties for the complete state space with 2664 total distinct states at (2026-12-23 10:58:53)
+Error: Temporal properties were violated.
+
+Error: The following behavior constitutes a counter-example:
+
+State 1: <Initial predicate>
+/\ holder = None
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 2: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = None
+/\ pending = {w1}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 3: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w1
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 1
+/\ lastToken = 0
+/\ log = <<>>
+
+State 4: <Release(w1) line 92, col 5 to line 96, col 62 of module Lease>
+/\ holder = None
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 1
+/\ lastToken = 0
+/\ log = <<>>
+
+State 5: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = None
+/\ pending = {w1}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 1
+/\ lastToken = 0
+/\ log = <<>>
+
+State 6: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w1
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 2 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 2
+/\ lastToken = 0
+/\ log = <<>>
+
+State 7: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = w1
+/\ pending = {w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 2 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 2
+/\ lastToken = 0
+/\ log = <<>>
+
+State 8: <Release(w1) line 92, col 5 to line 96, col 62 of module Lease>
+/\ holder = None
+/\ pending = {w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 2
+/\ lastToken = 0
+/\ log = <<>>
+
+State 9: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = None
+/\ pending = {w1, w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 2
+/\ lastToken = 0
+/\ log = <<>>
+
+State 10: <Grant(w1) line 52, col 5 to line 60, col 46 of module Lease>
+/\ holder = w1
+/\ pending = {w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 3 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 3
+/\ lastToken = 0
+/\ log = <<>>
+
+State 11: <Release(w1) line 92, col 5 to line 96, col 62 of module Lease>
+/\ holder = None
+/\ pending = {w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 3
+/\ lastToken = 0
+/\ log = <<>>
+
+State 12: Stuttering
+Warning: The stuttering counterexample above may be caused by the absence of a fairness constraint in the behavior specification Spec defined at line 105, col 1 to line 105, col 41 of module Lease. To rule out such counterexamples, conjoin a suitable fairness constraint to Spec (compare Chapter 8, page 87ff of Specifying Systems at https://lamport.azurewebsites.net/tla/book.html).
+(Use the -nowarning option to disable this warning.)
+Finished checking temporal properties in 00s at 2026-12-23 10:58:53
+3837 states generated, 1332 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 16.
+Finished in 01s at (2026-12-23 10:58:53)
+Trace exploration spec path: ./Lease_TTrace_1798023532.tla

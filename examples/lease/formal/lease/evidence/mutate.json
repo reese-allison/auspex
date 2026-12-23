@@ -1,0 +1,395 @@
+{
+  "format": 1,
+  "spec": "Lease.tla",
+  "cfg": "MC.cfg",
+  "limit_seconds": 20,
+  "mutants": [
+    {
+      "id": "m1",
+      "op": "guard",
+      "line": 45,
+      "before": "/\\ owned[w] = 0",
+      "after": "/\\ TRUE",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m1-guard-line45.log"
+    },
+    {
+      "id": "m2",
+      "op": "guard",
+      "line": 46,
+      "before": "/\\ w \\notin pending",
+      "after": "/\\ TRUE",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m2-guard-line46.log"
+    },
+    {
+      "id": "m3",
+      "op": "assign",
+      "line": 47,
+      "before": "/\\ pending' = pending \\cup {w}",
+      "after": "/\\ pending' = pending",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m3-assign-line47.log"
+    },
+    {
+      "id": "m4",
+      "op": "guard",
+      "line": 52,
+      "before": "/\\ w \\in pending",
+      "after": "/\\ TRUE",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m4-guard-line52.log"
+    },
+    {
+      "id": "m5",
+      "op": "guard",
+      "line": 53,
+      "before": "/\\ holder = None",
+      "after": "/\\ TRUE",
+      "result": "action",
+      "violated": [
+        "OneHolder"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m5-guard-line53.log"
+    },
+    {
+      "id": "m6",
+      "op": "guard",
+      "line": 54,
+      "before": "/\\ token < MaxToken",
+      "after": "/\\ TRUE",
+      "result": "safety",
+      "violated": [
+        "TypeOK"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m6-guard-line54.log"
+    },
+    {
+      "id": "m7",
+      "op": "compare",
+      "line": 54,
+      "before": "/\\ token < MaxToken",
+      "after": "/\\ token <= MaxToken",
+      "result": "safety",
+      "violated": [
+        "TypeOK"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m7-compare-line54.log"
+    },
+    {
+      "id": "m8",
+      "op": "assign",
+      "line": 55,
+      "before": "/\\ holder' = w",
+      "after": "/\\ holder' = holder",
+      "result": "action",
+      "violated": [
+        "OneHolder"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m8-assign-line55.log"
+    },
+    {
+      "id": "m9",
+      "op": "assign",
+      "line": 56,
+      "before": "/\\ token' = token + 1",
+      "after": "/\\ token' = token",
+      "result": "action",
+      "violated": [
+        "TokensIncrease"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m9-assign-line56.log"
+    },
+    {
+      "id": "m10",
+      "op": "assign",
+      "line": 57,
+      "before": "/\\ owned' = [owned EXCEPT ![w] = token + 1]",
+      "after": "/\\ owned' = owned",
+      "result": "action",
+      "violated": [
+        "TokensIncrease"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m10-assign-line57.log"
+    },
+    {
+      "id": "m11",
+      "op": "assign",
+      "line": 58,
+      "before": "/\\ pending' = pending \\ {w}",
+      "after": "/\\ pending' = pending",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m11-assign-line58.log"
+    },
+    {
+      "id": "m12",
+      "op": "assign",
+      "line": 59,
+      "before": "/\\ ended' = FALSE",
+      "after": "/\\ ended' = ended",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m12-assign-line59.log"
+    },
+    {
+      "id": "m13",
+      "op": "guard",
+      "line": 64,
+      "before": "/\\ w \\in pending",
+      "after": "/\\ TRUE",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m13-guard-line64.log"
+    },
+    {
+      "id": "m14",
+      "op": "guard",
+      "line": 65,
+      "before": "/\\ (holder # None \\/ token = MaxToken)",
+      "after": "/\\ TRUE",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m14-guard-line65.log"
+    },
+    {
+      "id": "m15",
+      "op": "assign",
+      "line": 66,
+      "before": "/\\ pending' = pending \\ {w}",
+      "after": "/\\ pending' = pending",
+      "result": "liveness",
+      "violated": [
+        "EveryRequestAnswered"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m15-assign-line66.log"
+    },
+    {
+      "id": "m16",
+      "op": "guard",
+      "line": 71,
+      "before": "/\\ holder # None",
+      "after": "/\\ TRUE",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m16-guard-line71.log"
+    },
+    {
+      "id": "m17",
+      "op": "assign",
+      "line": 72,
+      "before": "/\\ holder' = None",
+      "after": "/\\ holder' = holder",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m17-assign-line72.log"
+    },
+    {
+      "id": "m18",
+      "op": "assign",
+      "line": 73,
+      "before": "/\\ ended' = TRUE",
+      "after": "/\\ ended' = ended",
+      "result": "action",
+      "violated": [
+        "OneHolder"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m18-assign-line73.log"
+    },
+    {
+      "id": "m19",
+      "op": "guard",
+      "line": 79,
+      "before": "/\\ owned[w] # 0",
+      "after": "/\\ TRUE",
+      "result": "safety",
+      "violated": [
+        "TypeOK"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m19-guard-line79.log"
+    },
+    {
+      "id": "m20",
+      "op": "guard",
+      "line": 80,
+      "before": "/\\ Len(log) < MaxWrites",
+      "after": "/\\ TRUE",
+      "result": "safety",
+      "violated": [
+        "TypeOK"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m20-guard-line80.log"
+    },
+    {
+      "id": "m21",
+      "op": "compare",
+      "line": 80,
+      "before": "/\\ Len(log) < MaxWrites",
+      "after": "/\\ Len(log) <= MaxWrites",
+      "result": "safety",
+      "violated": [
+        "TypeOK"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m21-compare-line80.log"
+    },
+    {
+      "id": "m22",
+      "op": "compare",
+      "line": 81,
+      "before": "/\\ IF owned[w] >= lastToken",
+      "after": "/\\ IF owned[w] > lastToken",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m22-compare-line81.log"
+    },
+    {
+      "id": "m23",
+      "op": "assign",
+      "line": 83,
+      "before": "/\\ lastToken' = owned[w]",
+      "after": "/\\ lastToken' = lastToken",
+      "result": "safety",
+      "violated": [
+        "WritesInTokenOrder"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m23-assign-line83.log"
+    },
+    {
+      "id": "m24",
+      "op": "assign",
+      "line": 84,
+      "before": "/\\ lateWrite' = (lateWrite \\/ owned[w] < token)",
+      "after": "/\\ lateWrite' = lateWrite",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m24-assign-line84.log"
+    },
+    {
+      "id": "m25",
+      "op": "compare",
+      "line": 84,
+      "before": "/\\ lateWrite' = (lateWrite \\/ owned[w] < token)",
+      "after": "/\\ lateWrite' = (lateWrite \\/ owned[w] <= token)",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m25-compare-line84.log"
+    },
+    {
+      "id": "m26",
+      "op": "guard",
+      "line": 92,
+      "before": "/\\ owned[w] # 0",
+      "after": "/\\ TRUE",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m26-guard-line92.log"
+    },
+    {
+      "id": "m27",
+      "op": "assign",
+      "line": 93,
+      "before": "/\\ owned' = [owned EXCEPT ![w] = 0]",
+      "after": "/\\ owned' = owned",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m27-assign-line93.log"
+    },
+    {
+      "id": "m28",
+      "op": "assign",
+      "line": 94,
+      "before": "/\\ holder' = IF holder = w THEN None ELSE holder",
+      "after": "/\\ holder' = holder",
+      "result": "pass",
+      "violated": [],
+      "status": "survived",
+      "log_file": ".tlc-runs/mutate/01-m28-assign-line94.log"
+    },
+    {
+      "id": "m29",
+      "op": "assign",
+      "line": 95,
+      "before": "/\\ ended' = (ended \\/ holder = w)",
+      "after": "/\\ ended' = ended",
+      "result": "action",
+      "violated": [
+        "OneHolder"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m29-assign-line95.log"
+    },
+    {
+      "id": "m30",
+      "op": "fairness",
+      "line": 103,
+      "before": "Fairness == \\A w \\in Workers : WF_vars(Grant(w) \\/ Refuse(w))",
+      "after": "Fairness == \\A w \\in Workers : TRUE",
+      "result": "liveness",
+      "violated": [
+        "EveryRequestAnswered"
+      ],
+      "status": "caught",
+      "log_file": ".tlc-runs/mutate/01-m30-fairness-line103.log"
+    }
+  ],
+  "kills": {
+    "WritesInTokenOrder": [
+      "m23"
+    ],
+    "OneHolder": [
+      "m5",
+      "m8",
+      "m18",
+      "m29"
+    ],
+    "TokensIncrease": [
+      "m9",
+      "m10"
+    ],
+    "EveryRequestAnswered": [
+      "m15",
+      "m30"
+    ],
+    "TypeOK": [
+      "m6",
+      "m7",
+      "m19",
+      "m20",
+      "m21"
+    ]
+  },
+  "unbroken": [],
+  "timed_out": [],
+  "made_from": "sha256:fa4c5e4da623df2f9a2e3616d2894dead008fb4a5f593f6c766a745b3eadeeb0"
+}

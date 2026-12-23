@@ -10,13 +10,13 @@ Keep it in `formal/<concern>/CORRESPONDENCE.md` (template: `../assets/CORRESPOND
 
 ## What to record
 
-One row per model element (TLA+ action or variable, Lean function or structure field):
+One row per model element (TLA+ action or variable):
 
 | Model element | Code | Kind | Abstraction | Notes |
 |---|---|---|---|---|
-| `RMiss(r)` | `src/cache.py:41-48` `get()` miss branch through `await db.get` | action | the DB read is atomic; latency not modeled | |
+| `RMiss(r)` | `src/cache.py#Cache.get` miss branch through `await db.get` | action | the DB read is atomic; latency not modeled | |
 | `cache` | `src/cache.py:12` `self._store` | variable | one key only | multi-key is symmetric |
-| `WInval` | `src/writer.py:88` `cache.delete(k)` | action | the delete cannot fail | failure is out of scope (SCOPE.md) |
+| `WInval` | `src/writer.py#Writer.save` `cache.delete(k)` | action | the delete cannot fail | failure is out of scope (SCOPE.md) |
 
 Also add a short **Assumptions** list: the facts about the environment the model relies on
 ("single event loop", "DB is linearizable", "no process crash between L88 and L90").
@@ -48,8 +48,14 @@ cost states, not correctness.
 ## Inline tags
 
 In the model, tag each action with its source so the map can be rebuilt:
-- TLA+: `\* src: src/cache.py:41-48`
-- Lean: `/-- src: src/cache.py:41-48 -/` docstring on the def
+- TLA+: `\* src: src/cache.py#Cache.get` (or `src/cache.py:41-48` for part of a function)
 
-`../scripts/correspondence_check.py` reads these tags and reports tags whose `file` is
-missing or whose line range falls past the end of the file (a W6 drift signal).
+Name the function where you can: it survives edits above it. `../scripts/correspondence_check.py`
+reads these tags and the map, and fails when a file or function is gone or a line range runs past
+the end. `--handoff` checks a map written before the code: every action and variable has a row.
+`--record FILE` keeps a digest of each mapped function and `--compare FILE` fails when one was
+rewritten. `--partial`, for a design built in steps, lists the functions that aren't there yet and
+checks the rest.
+
+It can't tell whether the code does what the row says. Read each mapped function once, and lean on
+trace validation (conform stage) for the claim that the code behaves like the spec.

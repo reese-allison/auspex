@@ -1,0 +1,11 @@
+{"auspex_trace": 1, "helper": "python", "name": "", "run": ""}
+{"action": "Request", "args": {"w": "w1"}, "vars": {"pending": ["w1"]}}
+{"action": "Grant", "args": {"w": "w1"}, "vars": {"holder": "w1", "pending": [], "token": 1}}
+{"action": "Write", "args": {"w": "w1"}, "vars": {"lastToken": 1, "log": [1]}}
+{"action": "Request", "args": {"w": "w2"}, "vars": {"pending": ["w2"]}}
+{"action": "Refuse", "args": {"w": "w2"}, "vars": {"pending": []}}
+{"action": "Request", "args": {"w": "w2"}, "vars": {"pending": ["w2"]}}
+{"action": "Grant", "args": {"w": "w2"}, "vars": {"holder": "w2", "pending": [], "token": 2}}
+{"action": "Write", "args": {"w": "w2"}, "vars": {"lastToken": 2, "log": [1, 2]}}
+{"action": "Write", "args": {"w": "w1"}, "vars": {"lastToken": 1, "log": [1, 2, 1]}}
+{"action": "Release", "args": {"w": "w2"}, "vars": {"holder": "none"}}

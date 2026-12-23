@@ -1,22 +1,15 @@
 {
-  "name": "proof-skills",
-  "displayName": "Proof Skills",
-  "description": "Formal verification for real codebases: find concurrency, data-flow, state-management, and graph bugs with TLA+ and Lean 4, reproduce and fix them, simplify code with proofs, and publish results as Artifact reports.",
-  "version": "0.1.1",
-  "author": {
-    "name": "Opum AI",
-    "url": "https://github.com/opum-ai"
-  },
-  "homepage": "https://github.com/opum-ai/proof-skills",
-  "repository": "https://github.com/opum-ai/proof-skills",
+  "name": "auspex",
+  "displayName": "Auspex",
+  "description": "Check a design with TLA+ before the code exists, then hold the code to it: model risky concurrency, data-flow and state logic, find counterexamples, reproduce them as failing tests, fix, re-verify, and keep spec and code in step.",
+  "version": "0.3.0",
   "license": "MIT",
   "keywords": [
     "formal-verification",
     "tla+",
-    "lean4",
     "model-checking",
     "concurrency",
     "race-conditions",
-    "theorem-proving"
+    "design-verification"
   ]
 }

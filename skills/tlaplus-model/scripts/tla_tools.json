@@ -1,0 +1,18 @@
+{
+  "tla2tools.jar": {
+    "version": "2026.03.19.000345",
+    "revision": "30a4862fef489d2cd4a29096541cc35727d60897",
+    "sha256": "c953c663948041f6b198935952233aacc09bef81784c929acb26eae07bedc72c",
+    "urls": [
+      "https://raw.githubusercontent.com/tlaplus/vscode-tlaplus/96ad1f0b73619c56909928f4e1c2d7437060b8b3/tools/tla2tools.jar"
+    ]
+  },
+  "CommunityModules-deps.jar": {
+    "version": "vscode-tlaplus 96ad1f0",
+    "revision": "96ad1f0b73619c56909928f4e1c2d7437060b8b3",
+    "sha256": "316b3d4b30c389feabf6e3c92a9b4e0c4d8d0b67f031e6c59abfd6aadb3cd82a",
+    "urls": [
+      "https://raw.githubusercontent.com/tlaplus/vscode-tlaplus/96ad1f0b73619c56909928f4e1c2d7437060b8b3/tools/CommunityModules-deps.jar"
+    ]
+  }
+}

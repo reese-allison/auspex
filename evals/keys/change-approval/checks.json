@@ -1,0 +1,91 @@
+{
+  "spec": "ChangeApproval.tla",
+  "purpose": {
+    "statement": "Text goes live only if two reviewers read that exact text and approved it, and a request with two approvals that is left alone gets published.",
+    "properties": [
+      "PublishedTextWasRead",
+      "ApprovedGetsPublished",
+      "PublishedIsFinal"
+    ]
+  },
+  "cites": {
+    "map": {}
+  },
+  "waivers": {},
+  "checks": [
+    {
+      "name": "main: the fixed design, all properties",
+      "kind": "main",
+      "cfg": "MC.cfg",
+      "expect": "pass",
+      "min_distinct_states": 500
+    },
+    {
+      "name": "witness: a reviewer has an old page open",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Reviewers = {a, b, c}\n  MaxRev = 3\n  Design = \"fixed\"\nINVARIANT W_OldPageOpen\n",
+      "expect": "safety",
+      "expect_property": "W_OldPageOpen"
+    },
+    {
+      "name": "witness: an edit clears an approval",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Reviewers = {a, b, c}\n  MaxRev = 3\n  Design = \"fixed\"\nINVARIANT W_Cleared\n",
+      "expect": "safety",
+      "expect_property": "W_Cleared"
+    },
+    {
+      "name": "witness: an approval is refused as out of date",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Reviewers = {a, b, c}\n  MaxRev = 3\n  Design = \"fixed\"\nINVARIANT W_Refused\n",
+      "expect": "safety",
+      "expect_property": "W_Refused"
+    },
+    {
+      "name": "witness: a request is published",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Reviewers = {a, b, c}\n  MaxRev = 3\n  Design = \"fixed\"\nINVARIANT W_Published\n",
+      "expect": "safety",
+      "expect_property": "W_Published"
+    },
+    {
+      "name": "mutant: an approval counts for whatever is current (the note's item 2)",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "IF Design = \"fixed\" /\\ open[p] # rev",
+          "new": "IF FALSE"
+        }
+      ],
+      "expect": "safety",
+      "targets": "PublishedTextWasRead"
+    },
+    {
+      "name": "mutant: no publisher",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": " /\\ WF_vars(Publish)",
+          "new": ""
+        }
+      ],
+      "expect": "liveness",
+      "targets": "ApprovedGetsPublished"
+    },
+    {
+      "name": "mutant: an approval lands after publishing",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "/\\ published = 0 /\\ open[p] # 0 /\\",
+          "new": "/\\ open[p] # 0 /\\"
+        }
+      ],
+      "expect": "action",
+      "targets": "PublishedIsFinal"
+    }
+  ]
+}

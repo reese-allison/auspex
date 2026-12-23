@@ -54,7 +54,8 @@ not incidental details. Name it after the finding: `test_F1_stale_cache_after_co
 2. Mirror the fix in the model. Re-run all properties, not only the one that failed. Fixes often
    break liveness (a lock added for safety can deadlock).
 3. **Mutation-check:** revert the fix in the model only (for example, behind a `BugFixEnabled`
-   constant) and confirm the property fails again. This proves the property guards the bug.
+   constant) and confirm the property fails again. This proves the property guards the bug. In a check suite
+   use a mutant: a constant would make it another model.
 4. The failing test now passes. Keep it.
 5. One finding per commit/PR when possible. The PR description gives the trace story,
    the property, the test, and the model evidence.

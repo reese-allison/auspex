@@ -1,0 +1,10 @@
+# The tools scripts/check.py runs. The shipped scripts need none of them.
+# After changing a line, rebuild the lock file:
+#   uv pip compile --universal --python-version 3.10 --generate-hashes --no-emit-index-url -o requirements-dev.txt requirements-dev.in
+coverage>=7.10
+mypy
+ruff
+vermin
+vulture
+# To read the skill headers the way a strict YAML reader does.
+pyyaml

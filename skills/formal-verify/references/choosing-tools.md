@@ -11,24 +11,15 @@ Pick based on what can go wrong and what kind of evidence the user needs.
 | Liveness ("eventually drains", "no request waits forever") | TLA+ (TLC) | Apalache/Quint temporal support is limited |
 | Big integer/data domains, long bounded traces | Apalache or Quint `verify` | SMT handles large domains that TLC must enumerate |
 | Team reads pseudocode, not math | PlusCal or Quint | Same checkers, more familiar syntax |
-| Pure function / algorithm correctness (parser, merge, diff, scheduler ordering) | Lean 4 | Theorems over all inputs; `decide` on small instances |
-| Graph properties (reachability, acyclicity, topological order) for *all* graphs | Lean 4 | Induction over graphs; TLA+ can brute-force every graph ≤ 4 nodes first |
-| State machine with a finite transition table | Either — TLA+ for concurrency, Lean for exhaustive `decide` over the table | |
-| "Holds for every N", certified result | Lean 4 (after TLA+ at small N) | TLC is bounded; Lean proofs are not |
-| Reference implementation for differential testing | Lean 4 (`#eval`, compiled model) | Executable spec; compare outputs with the real code |
-| Unbounded safety of a protocol | Apalache inductive invariant, or Lean | Induction: `Init ⇒ Inv` and `Inv ∧ Next ⇒ Inv'` |
-
-## Combining them
-
-The strongest pattern splits by concern: **TLA+ for the protocol, Lean for the algorithm inside it.**
-Model the algorithm as one atomic action in TLA+ (for example, `Schedule == ready' = TopoReady(dag, done)`),
-and prove that operator's correctness in Lean. The TLA+ checks catch interleaving bugs
-around the algorithm; the Lean proof covers the algorithm itself for all inputs.
+| Unbounded safety of a protocol | Apalache inductive invariant | Induction: `Init ⇒ Inv` and `Inv ∧ Next ⇒ Inv'` |
 
 ## When formal methods are the wrong tool
 
 Say so rather than forcing a model:
 - The bug class is performance, resource leaks, or UI behavior → profiling, load tests.
+- The logic is a pure function or algorithm (parser, merge, scheduler ordering) → property-based
+  testing against a simple reference version. This fork has no proof assistant; use one
+  outside it if an unbounded proof is required.
 - The logic is simple and sequential → property-based testing (Hypothesis, fast-check,
   proptest, QuickCheck) is cheaper and runs on real code.
 - The system is deterministic and simulatable → deterministic simulation testing (DST,

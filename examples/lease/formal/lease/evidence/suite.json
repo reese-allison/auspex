@@ -1,0 +1,346 @@
+{
+  "format": 1,
+  "spec": "Lease.tla",
+  "ok": true,
+  "strict": true,
+  "started": "2026-12-23T10:58:41+00:00",
+  "seconds": 22.3,
+  "tools": {
+    "auspex": "0.3.0",
+    "tlc": "Version 2026.03.19.000345 (rev: 30a4862)",
+    "python": "3.13.18",
+    "jars": {
+      "tla2tools.jar": "sha256:c953c663948041f6b198935952233aacc09bef81784c929acb26eae07bedc72c",
+      "CommunityModules-deps.jar": "sha256:316b3d4b30c389feabf6e3c92a9b4e0c4d8d0b67f031e6c59abfd6aadb3cd82a"
+    },
+    "pinned": {
+      "tla2tools.jar": true,
+      "CommunityModules-deps.jar": true
+    }
+  },
+  "inputs": {
+    "Lease.tla": "sha256:5196e5589146c518dab6b8351dfdd026d7c54456f46949f296fe5a78247fe096",
+    "MC.cfg": "sha256:2ba9d25c0f0440563e7f232e1d6ad8f9c6d3a77c43f4496e815b53d0b4b8b274",
+    "checks.json": "sha256:a325e076acb280e931d638c31d7575243a8a33ba04a88f03375859fa50204671",
+    "../../req/REQ-1.md": "sha256:b337d1b02e138e0c10fc3acf2c13444cdfc8e2e691492bddc9843dadc807ac2a",
+    "../../req/REQ-3.md": "sha256:49e31a3711108b68bad6b3480bd0a91742174f830be01908a3b648e4cb871b2a",
+    "../../req/REQ-4.md": "sha256:a833e355b89dc17f6f57c3bf3fcd8843f55344ba88df25cd2b3bc46055774cac",
+    "../../req/REQ-5.md": "sha256:28cffb3087848b35a8e97134abdfb44b006b9e9f1524c354d152499dec2fe491"
+  },
+  "definitions": {
+    "WritesInTokenOrder": "sha256:0647a2021d1754174e36e7cd92a090a859915be2fa9c30d856479a72f8acfc6d",
+    "OneHolder": "sha256:4ec649455217740c4a80f41c10167278522e3d4b0ea720f1995646cb27d5ad7c",
+    "TokensIncrease": "sha256:aa124dc1a30741ba6e0a19f72f430b7d16979426b51c2ecb4b122a49567b6e8f",
+    "EveryRequestAnswered": "sha256:5aa0a295573d5daf202e9f4bd651f8c477976d87370d97dfc7faf2c88a190565",
+    "Spec": "sha256:efb7dce1fb48e4f903857ed6799a55b5d499634b163c6e8aa577c0685cd8545a"
+  },
+  "approved": "sha256:6db906eea94585dfa957002876211460bb6aae747275d4a976907ed17cc9d865",
+  "results": [
+    {
+      "name": "main: 2 workers, 3 grants, 3 writes, all properties",
+      "kind": "main",
+      "expect": "pass",
+      "result": "pass",
+      "exit_code": 0,
+      "ok": true,
+      "distinct_states": 1332,
+      "violated": [],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=3",
+        "None=None",
+        "Workers={w1,w2}"
+      ],
+      "actions": {
+        "Request": 621,
+        "Grant": 185,
+        "Refuse": 665,
+        "Expire": 403,
+        "Write": 789,
+        "Release": 1587
+      },
+      "seconds": 1.5,
+      "targets": [],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease EveryRequestAnswered\n",
+      "log_file": "01-main_2_workers_3_grants_3_writes_all_properties.log",
+      "note": ""
+    },
+    {
+      "name": "main: 3 workers, 3 grants, 2 writes, safety only",
+      "kind": "main",
+      "expect": "pass",
+      "result": "pass",
+      "exit_code": 0,
+      "ok": true,
+      "distinct_states": 2892,
+      "violated": [],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=2",
+        "None=None",
+        "Workers={w1,w2,w3}"
+      ],
+      "actions": {
+        "Request": 2190,
+        "Grant": 462,
+        "Refuse": 2136,
+        "Expire": 966,
+        "Write": 1608,
+        "Release": 4296
+      },
+      "seconds": 1.3,
+      "targets": [],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2, w3}\n    None = None\n    MaxToken = 3\n    MaxWrites = 2\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease\n",
+      "log_file": "02-main_3_workers_3_grants_2_writes_safety_only.log",
+      "note": ""
+    },
+    {
+      "name": "witness: a paused worker still believes it holds an expired lease (REQ-2)",
+      "kind": "witness",
+      "expect": "safety",
+      "result": "safety",
+      "exit_code": 12,
+      "ok": true,
+      "distinct_states": 33,
+      "violated": [
+        "W_StaleHolder"
+      ],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=3",
+        "None=None",
+        "Workers={w1,w2}"
+      ],
+      "actions": {},
+      "seconds": 0.9,
+      "targets": [],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_StaleHolder\n",
+      "log_file": "03-witness_a_paused_worker_still_believes_it_holds.log",
+      "note": ""
+    },
+    {
+      "name": "witness: writes from two different grants reach the bucket",
+      "kind": "witness",
+      "expect": "safety",
+      "result": "safety",
+      "exit_code": 12,
+      "ok": true,
+      "distinct_states": 79,
+      "violated": [
+        "W_TwoGrantsWrote"
+      ],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=3",
+        "None=None",
+        "Workers={w1,w2}"
+      ],
+      "actions": {},
+      "seconds": 0.9,
+      "targets": [],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_TwoGrantsWrote\n",
+      "log_file": "04-witness_writes_from_two_different_grants_reach_t.log",
+      "note": ""
+    },
+    {
+      "name": "witness: a write from an expired lease is accepted before the next holder writes (open question 1)",
+      "kind": "witness",
+      "expect": "safety",
+      "result": "safety",
+      "exit_code": 12,
+      "ok": true,
+      "distinct_states": 58,
+      "violated": [
+        "W_LateWriteAccepted"
+      ],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=3",
+        "None=None",
+        "Workers={w1,w2}"
+      ],
+      "actions": {},
+      "seconds": 0.9,
+      "targets": [],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT W_LateWriteAccepted\n",
+      "log_file": "05-witness_a_write_from_an_expired_lease_is_accepte.log",
+      "note": ""
+    },
+    {
+      "name": "mutant: bucket skips the fencing check",
+      "kind": "mutant",
+      "expect": "safety",
+      "result": "safety",
+      "exit_code": 12,
+      "ok": true,
+      "distinct_states": 106,
+      "violated": [
+        "WritesInTokenOrder"
+      ],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=3",
+        "None=None",
+        "Workers={w1,w2}"
+      ],
+      "actions": {},
+      "seconds": 1.3,
+      "targets": [
+        "WritesInTokenOrder"
+      ],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease EveryRequestAnswered\n",
+      "log_file": "06-mutant_bucket_skips_the_fencing_check.log",
+      "note": ""
+    },
+    {
+      "name": "mutant: server grants while the lease is held",
+      "kind": "mutant",
+      "expect": "action",
+      "result": "action",
+      "exit_code": 13,
+      "ok": true,
+      "distinct_states": 22,
+      "violated": [
+        "OneHolder"
+      ],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=3",
+        "None=None",
+        "Workers={w1,w2}"
+      ],
+      "actions": {},
+      "seconds": 1.4,
+      "targets": [
+        "OneHolder"
+      ],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease EveryRequestAnswered\n",
+      "log_file": "07-mutant_server_grants_while_the_lease_is_held.log",
+      "note": ""
+    },
+    {
+      "name": "mutant: a grant reuses the last token",
+      "kind": "mutant",
+      "expect": "action",
+      "result": "action",
+      "exit_code": 13,
+      "ok": true,
+      "distinct_states": 6,
+      "violated": [
+        "TokensIncrease"
+      ],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=3",
+        "None=None",
+        "Workers={w1,w2}"
+      ],
+      "actions": {},
+      "seconds": 1.3,
+      "targets": [
+        "TokensIncrease"
+      ],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease EveryRequestAnswered\n",
+      "log_file": "08-mutant_a_grant_reuses_the_last_token.log",
+      "note": ""
+    },
+    {
+      "name": "mutant: server not fair -> a request waits forever",
+      "kind": "mutant",
+      "expect": "liveness",
+      "result": "liveness",
+      "exit_code": 13,
+      "ok": true,
+      "distinct_states": 1332,
+      "violated": [
+        "EveryRequestAnswered"
+      ],
+      "at_start": false,
+      "constants": [
+        "MaxToken=3",
+        "MaxWrites=3",
+        "None=None",
+        "Workers={w1,w2}"
+      ],
+      "actions": {},
+      "seconds": 5.7,
+      "targets": [
+        "EveryRequestAnswered"
+      ],
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n    Workers = {w1, w2}\n    None = None\n    MaxToken = 3\n    MaxWrites = 3\nINVARIANT TypeOK WritesInTokenOrder\nPROPERTY OneHolder TokensIncrease EveryRequestAnswered\n",
+      "log_file": "09-mutant_server_not_fair_-_a_request_waits_forever.log",
+      "note": ""
+    }
+  ],
+  "generated": [
+    {
+      "name": "generated: left side 1 of WritesInTokenOrder",
+      "property": "WritesInTokenOrder",
+      "left_side": "some i \\in 1..(Len(log) - 1)",
+      "result": "safety",
+      "ok": true,
+      "distinct_states": 22,
+      "log_file": "901-generated_left_side_1_of_WritesInTokenOrder.log"
+    },
+    {
+      "name": "generated: left side 1 of OneHolder",
+      "property": "OneHolder",
+      "left_side": "token' > token",
+      "result": "action",
+      "ok": true,
+      "distinct_states": 6,
+      "log_file": "902-generated_left_side_1_of_OneHolder.log"
+    },
+    {
+      "name": "generated: left side 1 of TokensIncrease",
+      "property": "TokensIncrease",
+      "left_side": "token' # token",
+      "result": "action",
+      "ok": true,
+      "distinct_states": 6,
+      "log_file": "903-generated_left_side_1_of_TokensIncrease.log"
+    },
+    {
+      "name": "generated: left side 2 of TokensIncrease",
+      "property": "TokensIncrease",
+      "left_side": "owned'[w] > owned[w]",
+      "result": "action",
+      "ok": true,
+      "distinct_states": 6,
+      "log_file": "904-generated_left_side_2_of_TokensIncrease.log"
+    },
+    {
+      "name": "generated: left side 1 of EveryRequestAnswered",
+      "property": "EveryRequestAnswered",
+      "left_side": "(w \\in pending)",
+      "result": "safety",
+      "ok": true,
+      "distinct_states": 2,
+      "log_file": "905-generated_left_side_1_of_EveryRequestAnswered.log"
+    },
+    {
+      "name": "generated: fairness can be met",
+      "property": null,
+      "left_side": "",
+      "result": "liveness",
+      "ok": true,
+      "distinct_states": 1332,
+      "log_file": "906-generated_fairness_can_be_met.log"
+    }
+  ],
+  "audit_problems": [],
+  "frozen_problems": [],
+  "strict_problems": [],
+  "uncited_requirements": [
+    "REQ-2"
+  ],
+  "waivers": {}
+}

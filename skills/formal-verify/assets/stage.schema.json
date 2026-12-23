@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stage.json, format 1: what each greenfield stage of one concern produced. Written by scripts/stage.py only.",
+  "type": "object",
+  "required": ["format", "concern", "last", "stages"],
+  "properties": {
+    "format": {"const": 1},
+    "concern": {"type": "string"},
+    "last": {"enum": ["purpose", "draft", "check", "handoff", "conform"], "description": "the stage that finished last, which the exit code was about. After `finish check` it can be purpose or draft"},
+    "stages": {"type": "object", "additionalProperties": {"$ref": "#/$defs/result"}}
+  },
+  "$defs": {
+    "digests": {
+      "type": "object", "additionalProperties": {"type": "string"},
+      "description": "path from the concern folder (SPEC.md#Section for a part of the page) to its sha256:. For a requirement page the digest covers its level and its text, not the rest of its front matter"
+    },
+    "result": {
+      "type": "object",
+      "required": ["stage", "state", "auspex", "strict", "at", "why", "notes", "not_built", "needs_approval", "open_questions",
+                   "blocking_questions", "decisions", "assumed", "commands", "inputs", "evidence"],
+      "properties": {
+        "stage": {"enum": ["purpose", "draft", "check", "handoff", "conform"]},
+        "state": {"type": "string", "description": "passed, failed, waiting or partial. waiting: a person must approve or answer. partial: conform only, what is built is right so far, and not_built has the rest. Take one you don't know for a failure"},
+        "auspex": {"type": "string", "description": "the version of Auspex that ran the stage"},
+        "strict": {"type": "boolean", "description": "finished with --strict, where nothing assumed counts"},
+        "at": {"type": "string", "description": "UTC time, ISO 8601"},
+        "why": {"type": "array", "items": {"type": "string"}, "description": "why it failed; empty otherwise"},
+        "notes": {"type": "array", "items": {"type": "string"}, "description": "worth reading, no reason to stop"},
+        "not_built": {
+          "type": "object", "required": ["code", "actions", "properties"],
+          "description": "conform: what couldn't be judged, because its code isn't there yet",
+          "properties": {
+            "code": {"type": "array", "items": {"type": "string"}, "description": "mapped places with no code yet"},
+            "actions": {"type": "array", "items": {"type": "string"}, "description": "actions none of whose code is there"},
+            "properties": {"type": "array", "items": {"type": "string"}, "description": "properties that read something one of those actions changes, and every liveness property while an action is missing"}
+          }
+        },
+        "needs_approval": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["id", "what", "was", "now"],
+            "properties": {
+              "id": {"type": "string", "description": "property:Name, definition:Name, behavior:Spec, waiver:key, left_out:REQ-n, purpose, assumptions, requirements, fairness, spec, bounds or not_traced"},
+              "what": {"type": "string"},
+              "was": {"description": "what was approved before, or null"},
+              "now": {"description": "what is there now, or null when it is gone"}
+            }
+          }
+        },
+        "open_questions": {"type": "array", "items": {"type": "string"}, "description": "ids in questions.json"},
+        "blocking_questions": {"type": "array", "items": {"type": "string"}},
+        "decisions": {
+          "type": "array",
+          "description": "who approved or answered what this rests on, as approved.json has it. Nothing checks that a name or a source is true",
+          "items": {
+            "type": "object", "required": ["by", "source", "at", "items"],
+            "properties": {
+              "by": {"type": "string"},
+              "source": {"type": "string", "description": "where to look the decision up"},
+              "at": {"type": "string"},
+              "items": {"type": "array", "items": {"type": "string"}, "description": "ids of needs_approval, or of questions"}
+            }
+          }
+        },
+        "assumed": {"type": "array", "items": {"type": "string"}, "description": "what this counts as approved or answered with no person on record for it. A pass where this isn't empty is not a person's approval"},
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["command", "exit", "seconds"],
+            "properties": {
+              "command": {"type": "array", "items": {"type": "string"}},
+              "exit": {"type": "integer"},
+              "seconds": {"type": "number"}
+            }
+          }
+        },
+        "inputs": {"$ref": "#/$defs/digests"},
+        "evidence": {"$ref": "#/$defs/digests"}
+      }
+    }
+  }
+}

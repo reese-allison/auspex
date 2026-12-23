@@ -10,8 +10,8 @@ generated:
 
 # State of the art in agent-driven formal verification
 
-Research carried out on 2026-09-22 for this project. The agent-facing condensed version is
-`skills/formal-verify/references/evidence.md`.
+Research carried out on 2026-09-22 for this project. The short version is
+[evidence.md](evidence.md).
 
 ## Details
 

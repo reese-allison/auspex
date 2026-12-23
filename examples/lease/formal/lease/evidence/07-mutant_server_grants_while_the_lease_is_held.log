@@ -1,0 +1,65 @@
+TLC2 Version 2026.03.19.000345 (rev: 30a4862)
+Running breadth-first search Model-Checking with fp 27 and seed 8326770105645619119
+Linting of module TLCExt
+Linting of module _TLCTrace
+Linting of module Lease
+Starting... (2026-12-23 10:58:50)
+Implied-temporal checking--satisfiability problem has 2 branches.
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-23 10:58:50.
+Error: Action property OneHolder is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ holder = None
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 2: <Request(w1) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = None
+/\ pending = {w1}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 0 @@ w2 :> 0)
+/\ ended = TRUE
+/\ token = 0
+/\ lastToken = 0
+/\ log = <<>>
+
+State 3: <Grant(w1) line 52, col 5 to line 59, col 46 of module Lease>
+/\ holder = w1
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 1
+/\ lastToken = 0
+/\ log = <<>>
+
+State 4: <Request(w2) line 45, col 5 to line 48, col 75 of module Lease>
+/\ holder = w1
+/\ pending = {w2}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 0)
+/\ ended = FALSE
+/\ token = 1
+/\ lastToken = 0
+/\ log = <<>>
+
+State 5: <Grant(w2) line 52, col 5 to line 59, col 46 of module Lease>
+/\ holder = w2
+/\ pending = {}
+/\ lateWrite = FALSE
+/\ owned = (w1 :> 1 @@ w2 :> 2)
+/\ ended = FALSE
+/\ token = 2
+/\ lastToken = 0
+/\ log = <<>>
+
+30 states generated, 22 distinct states found, 9 states left on queue.
+The depth of the complete state graph search is 5.
+Finished in 00s at (2026-12-23 10:58:50)
+Trace exploration spec path: ./Lease_TTrace_1798023529.tla

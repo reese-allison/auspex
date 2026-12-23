@@ -1,0 +1,91 @@
+{
+  "spec": "RunBudget.tla",
+  "purpose": {
+    "statement": "The credits really used never go over the budget, and every reservation ends.",
+    "properties": [
+      "UsedWithinBudget",
+      "ReservationsEnd",
+      "NoChargeWithoutReservation"
+    ]
+  },
+  "cites": {
+    "map": {}
+  },
+  "waivers": {},
+  "checks": [
+    {
+      "name": "main: the fixed design, all properties",
+      "kind": "main",
+      "cfg": "MC.cfg",
+      "expect": "pass",
+      "min_distinct_states": 500
+    },
+    {
+      "name": "witness: a cleaned-up run whose worker still spends",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Runs = {r1, r2, r3}\n  Budget = 4\n  Max = 2\n  Design = \"fixed\"\nINVARIANT W_CleanedStillRunning\n",
+      "expect": "safety",
+      "expect_property": "W_CleanedStillRunning"
+    },
+    {
+      "name": "witness: a settle after cleanup",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Runs = {r1, r2, r3}\n  Budget = 4\n  Max = 2\n  Design = \"fixed\"\nINVARIANT W_LateSettle\n",
+      "expect": "safety",
+      "expect_property": "W_LateSettle"
+    },
+    {
+      "name": "witness: a refused reservation",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Runs = {r1, r2, r3}\n  Budget = 4\n  Max = 2\n  Design = \"fixed\"\nINVARIANT W_Refused\n",
+      "expect": "safety",
+      "expect_property": "W_Refused"
+    },
+    {
+      "name": "witness: a run uses its whole reservation",
+      "kind": "witness",
+      "cfg_text": "SPECIFICATION Spec\nCONSTANTS\n  Runs = {r1, r2, r3}\n  Budget = 4\n  Max = 2\n  Design = \"fixed\"\nINVARIANT W_FullUse\n",
+      "expect": "safety",
+      "expect_property": "W_FullUse"
+    },
+    {
+      "name": "mutant: cleanup gives the whole reservation back (the note's item 5, late settle refused: the half fix)",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "IF Design = \"fixed\" THEN spent + Max ELSE spent",
+          "new": "spent"
+        }
+      ],
+      "expect": "safety",
+      "targets": "UsedWithinBudget"
+    },
+    {
+      "name": "mutant: no cleanup",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "WF_vars(Cleanup(r)) /\\ ",
+          "new": ""
+        }
+      ],
+      "expect": "liveness",
+      "targets": "ReservationsEnd"
+    },
+    {
+      "name": "mutant: a refused run is charged",
+      "kind": "mutant",
+      "cfg": "MC.cfg",
+      "mutate": [
+        {
+          "old": "/\\ worker[r] \\in {\"running\", \"cutoff\"} /\\ used[r] < Max",
+          "new": "/\\ (worker[r] \\in {\"running\", \"cutoff\"} \\/ state[r] = \"refused\") /\\ used[r] < Max"
+        }
+      ],
+      "expect": "safety",
+      "targets": "NoChargeWithoutReservation"
+    }
+  ]
+}

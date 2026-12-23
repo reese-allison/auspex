@@ -1,13 +1,12 @@
 # Correspondence: <concern>
 
-Spec commit: `<git sha when this map was last verified against code>`
-
 ## Map
 
 | Model element | Code | Kind | Abstraction | Notes |
 |---|---|---|---|---|
-| `ActionName(p)` | `path/to/file.ext:10-24` `function_name()` | action | what is merged or omitted | |
-| `varName` | `path/to/file.ext:5` `self.field` | variable | domain reduced to {…} | |
+| `ActionName(p)` | `path/to/file.ext#Type.function` | action | what is merged or omitted | |
+| `EnvironmentAction` | no code: a crash, a lost message | environment | | |
+| `varName` | `Type.field` | variable | domain reduced to {…} | |
 
 ## Assumptions
 

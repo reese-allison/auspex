@@ -1,0 +1,121 @@
+{
+  "format": 1,
+  "reader": 1,
+  "properties": {
+    "OneHolder": {
+      "kind": "action property",
+      "meaning": "A new lease is granted only after the last one expired or was released",
+      "cites": [
+        "REQ-1"
+      ],
+      "digest": "sha256:4ec649455217740c4a80f41c10167278522e3d4b0ea720f1995646cb27d5ad7c",
+      "definition": "OneHolder == [][token' > token => ended]_vars\n\nvars == <<holder, token, owned, pending, log, lastToken, lateWrite, ended>>"
+    },
+    "TokensIncrease": {
+      "kind": "action property",
+      "meaning": "Every grant gives one worker a new token, one above the last",
+      "cites": [
+        "REQ-4"
+      ],
+      "digest": "sha256:aa124dc1a30741ba6e0a19f72f430b7d16979426b51c2ecb4b122a49567b6e8f",
+      "definition": "TokensIncrease ==\n    [][/\\ token' # token => (token' = token + 1 /\\ \\E w \\in Workers : owned'[w] = token')\n       /\\ \\A w \\in Workers : owned'[w] > owned[w] => owned'[w] = token']_vars\n\nvars == <<holder, token, owned, pending, log, lastToken, lateWrite, ended>>"
+    },
+    "WritesInTokenOrder": {
+      "kind": "invariant",
+      "meaning": "Accepted writes never go back to an older token",
+      "cites": [
+        "REQ-5"
+      ],
+      "digest": "sha256:0647a2021d1754174e36e7cd92a090a859915be2fa9c30d856479a72f8acfc6d",
+      "definition": "WritesInTokenOrder ==\n    \\A i \\in 1..(Len(log) - 1) : log[i] <= log[i + 1]"
+    },
+    "EveryRequestAnswered": {
+      "kind": "liveness",
+      "meaning": "A worker that asks eventually gets a grant or a refusal",
+      "cites": [
+        "REQ-3"
+      ],
+      "digest": "sha256:5aa0a295573d5daf202e9f4bd651f8c477976d87370d97dfc7faf2c88a190565",
+      "definition": "EveryRequestAnswered ==\n    \\A w \\in Workers : (w \\in pending) ~> (w \\notin pending)"
+    }
+  },
+  "purpose": "The bucket never accepts a write with an older fencing token than one it already accepted\n(`WritesInTokenOrder`), the server hands out a new lease only after the last one ended\n(`OneHolder`), every grant carries a new token (`TokensIncrease`), and every request is\neventually answered (`EveryRequestAnswered`).",
+  "assumptions": "- A1: A worker can pause for longer than its lease term and is not told the lease expired.\n  Modeled by `Expire`, which can happen at any time and has no fairness.\n- A2: The bucket checks the token on every write and keeps the highest one it accepted.\n- A3: The server keeps answering requests (weak fairness on `Grant` or `Refuse` for each\n  worker). Nothing is assumed about how often workers write or release.\n- A4: A worker asks for the lease only when it believes it holds none. Renewal is not in\n  the requirements, so it is not modeled.\n- A5: The server, the bucket and the network between them do not lose or reorder messages.",
+  "requirements": {
+    "REQ-1": "must: The lease server gives the lease to at most one worker at a time.",
+    "REQ-2": "must: When a lease's term runs out, the server treats it as free, and the holder may not notice.",
+    "REQ-3": "must: The server answers every lease request with a grant or a refusal.",
+    "REQ-4": "must: Each grant carries a fencing token that goes up by one with every grant, and workers send it with every write.",
+    "REQ-5": "must: The bucket never accepts a write carrying an older token than one it has already accepted.",
+    "REQ-6": "should: A worker releases the lease when it is done."
+  },
+  "left_out": {
+    "REQ-2": "REQ-2 is an assumption about the environment (A1), covered by `Expire` and the `W_StaleHolder` witness rather than by a property.",
+    "REQ-6": "REQ-6 is a `should`. `Release` is modeled, but no property checks that workers release."
+  },
+  "approvals": [
+    {
+      "stage": "purpose",
+      "by": "nobody; assumed",
+      "source": "",
+      "at": "2026-12-23T10:58:40+00:00",
+      "assumed": true,
+      "items": [
+        "property:OneHolder",
+        "property:TokensIncrease",
+        "property:WritesInTokenOrder",
+        "property:EveryRequestAnswered",
+        "purpose",
+        "assumptions",
+        "requirements",
+        "left_out:REQ-2",
+        "left_out:REQ-6"
+      ]
+    },
+    {
+      "stage": "handoff",
+      "by": "nobody; assumed",
+      "source": "",
+      "at": "2026-12-23T10:59:49+00:00",
+      "assumed": true,
+      "items": [
+        "definition:OneHolder",
+        "definition:TokensIncrease",
+        "definition:WritesInTokenOrder",
+        "definition:EveryRequestAnswered",
+        "behavior:Spec",
+        "not_traced",
+        "fairness",
+        "spec",
+        "bounds"
+      ]
+    }
+  ],
+  "behavior": {
+    "Spec": {
+      "digest": "sha256:efb7dce1fb48e4f903857ed6799a55b5d499634b163c6e8aa577c0685cd8545a",
+      "definition": "Spec == Init /\\ [][Next]_vars /\\ Fairness\n\nExpire ==\n    /\\ holder # None\n    /\\ holder' = None\n    /\\ ended' = TRUE\n    /\\ UNCHANGED <<token, owned, pending, log, lastToken, lateWrite>>\n\nFairness == \\A w \\in Workers : WF_vars(Grant(w) \\/ Refuse(w))\n\nGrant(w) ==\n    /\\ w \\in pending\n    /\\ holder = None\n    /\\ token < MaxToken\n    /\\ holder' = w\n    /\\ token' = token + 1\n    /\\ owned' = [owned EXCEPT ![w] = token + 1]\n    /\\ pending' = pending \\ {w}\n    /\\ ended' = FALSE\n    /\\ UNCHANGED <<log, lastToken, lateWrite>>\n\nInit ==\n    /\\ holder = None\n    /\\ token = 0\n    /\\ owned = [w \\in Workers |-> 0]\n    /\\ pending = {}\n    /\\ log = << >>\n    /\\ lastToken = 0\n    /\\ lateWrite = FALSE\n    /\\ ended = TRUE\n\nNext ==\n    \\/ \\E w \\in Workers : Request(w) \\/ Grant(w) \\/ Refuse(w) \\/ Write(w) \\/ Release(w)\n    \\/ Expire\n\nRefuse(w) ==\n    /\\ w \\in pending\n    /\\ (holder # None \\/ token = MaxToken)\n    /\\ pending' = pending \\ {w}\n    /\\ UNCHANGED <<holder, token, owned, log, lastToken, lateWrite, ended>>\n\nRelease(w) ==\n    /\\ owned[w] # 0\n    /\\ owned' = [owned EXCEPT ![w] = 0]\n    /\\ holder' = IF holder = w THEN None ELSE holder\n    /\\ ended' = (ended \\/ holder = w)\n    /\\ UNCHANGED <<token, pending, log, lastToken, lateWrite>>\n\nRequest(w) ==\n    /\\ owned[w] = 0\n    /\\ w \\notin pending\n    /\\ pending' = pending \\cup {w}\n    /\\ UNCHANGED <<holder, token, owned, log, lastToken, lateWrite, ended>>\n\nWrite(w) ==\n    /\\ owned[w] # 0\n    /\\ Len(log) < MaxWrites\n    /\\ IF owned[w] >= lastToken\n         THEN /\\ log' = Append(log, owned[w])\n              /\\ lastToken' = owned[w]\n              /\\ lateWrite' = (lateWrite \\/ owned[w] < token)\n              /\\ UNCHANGED owned\n         ELSE /\\ owned' = [owned EXCEPT ![w] = 0]\n              /\\ UNCHANGED <<log, lastToken, lateWrite>>\n    /\\ UNCHANGED <<holder, token, pending, ended>>\n\nvars == <<holder, token, owned, pending, log, lastToken, lateWrite, ended>>"
+    }
+  },
+  "not_traced": [
+    "Expire"
+  ],
+  "fairness": [
+    "WF_vars(Grant(w) \\/ Refuse(w))"
+  ],
+  "spec": "Lease.tla",
+  "bounds": [
+    [
+      "MaxToken=3",
+      "MaxWrites=3",
+      "None=None",
+      "Workers={w1,w2}"
+    ],
+    [
+      "MaxToken=3",
+      "MaxWrites=2",
+      "None=None",
+      "Workers={w1,w2,w3}"
+    ]
+  ]
+}

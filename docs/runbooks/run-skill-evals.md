@@ -18,7 +18,7 @@ after skill edits. This follows the skill-creator loop.
 ## Prerequisites
 
 - Claude Code with the `skill-creator` plugin.
-- Toolchains ([Install toolchains](install-toolchains.md)), plus the fixture languages:
+- Java and the TLA+ jars (`skills/tlaplus-model/scripts/setup_tla.py`), plus the fixture languages:
   Python 3 with pytest, Node 20+, Go, and Rust (cargo).
 - About 10 concurrent subagents' worth of budget. Each run takes 10–40 minutes.
 

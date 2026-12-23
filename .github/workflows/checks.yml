@@ -1,0 +1,68 @@
+# Runs scripts/check.py, the same command a developer runs. Actions are pinned by commit and
+# the job token can only read this repo.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --require-hashes -r requirements-dev.txt
+      - run: python scripts/check.py fast
+
+  full:
+    needs: fast
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest,  python: "3.13", java: "21", tier: full}
+          - {os: macos-latest,   python: "3.13", java: "21", tier: full}
+          - {os: windows-latest, python: "3.13", java: "21", tier: full}
+          - {os: ubuntu-24.04,   python: "3.9",  java: "11", tier: compat}  # no 3.9 build for newer Ubuntu
+          - {os: windows-latest, python: "3.9",  java: "21", tier: compat}
+          - {os: ubuntu-latest,  python: "3.14", java: "21", tier: compat}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      AUSPEX_TOOLS: ${{ github.workspace }}/.tla-tools
+    # No `shell:` line: Windows runs these in PowerShell, which is what the scripts support.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      # The pinned address doesn't change; the cache only saves the download.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tla-tools
+          key: tla-tools-${{ hashFiles('skills/tlaplus-model/scripts/tla_tools.json') }}
+      - run: python skills/tlaplus-model/scripts/setup_tla.py
+      - if: matrix.tier == 'full'
+        run: python -m pip install --require-hashes -r requirements-dev.txt
+      - run: python scripts/check.py ${{ matrix.tier }}

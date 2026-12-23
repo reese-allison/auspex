@@ -1,6 +1,10 @@
 # reference
 
 <!-- lore:index:begin -->
+- [Driving Auspex from a program](for-programs.md)
+- [What the evidence says](evidence.md)
+- [Chapter-by-chapter rules](chapter-rules.md)
+- [Sources of the chapter rules](practical-tla-sources.md)
 - [Findings schema](findings-schema.md)
 - [Glossary](glossary.md)
 - [Lean pattern catalog](lean-pattern-catalog.md)

@@ -1,7 +1,7 @@
 # TLA+ pattern catalog
 
-Every pattern in `../assets/patterns/<Name>/` has been run through TLC 2026.09 (tla2tools
-v1.8.0+) with these results:
+Every pattern in `../assets/patterns/<Name>/` is checked with the pinned TLC build by the repo's
+`scripts/verify_assets.py`, with these results:
 
 | Pattern | `MC.cfg` (fix on) | `MC_bug.cfg` (fix off) | `MC_sanity.cfg` |
 |---|---|---|---|
@@ -13,7 +13,8 @@ v1.8.0+) with these results:
 | DagScheduler | pass, all 25 DAGs on 3 nodes | exit 12: DepsRespected | exit 12 |
 | OrderStateMachine | pass | **exit 13**: ValidTransitions (action property) | exit 12 |
 
-Copy a directory into `formal/<concern>/tla/`, rename the module (file name = module name),
+Copy a directory into `formal/<concern>/tla/` (in a greenfield stage, only the spec, into
+`formal/<concern>/`), rename the module (file name = module name),
 replace the `src:` tags with real code locations, and adapt it. Keep the three-config
 structure. It is what proves the final model can still fail.
 
@@ -79,6 +80,11 @@ stale holders abort.
 **Liveness:** `(owner # None) ~> jobDone`, under weak fairness on `Commit` and `Abort` only
 (never on `Expire`).
 **Extend:** add lease renewal (`Renew(w)`), and more workers or claims (`MaxClaims`).
+
+For liveness on a retry loop, don't bound the claims: a run that stops at `MaxClaims` hides
+the loop where a job is claimed, lost and claimed again forever. Keep the fencing token
+bounded another way (reset it, or compare tokens only within one claim) and check that every
+job ends under fairness on the workers and the reaper, never on crashes.
 
 ## BatchPipeline — dataflow and streams
 

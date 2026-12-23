@@ -39,7 +39,7 @@ apalache-mc check --init=IndInv --inv=IndInv --length=1 Spec.tla   # IndInv /\ N
 apalache-mc check --init=IndInv --inv=Safety --length=0 Spec.tla   # IndInv => Safety
 ```
 
-Finding an inductive invariant follows the same loop as in Lean. A failed step 2 gives a
+Finding an inductive invariant follows the usual induction loop. A failed step 2 gives a
 counterexample to induction (CTI): a state that satisfies `IndInv` but is unreachable, and
 whose successor breaks it. Strengthen `IndInv` to exclude that state, then repeat.
 
