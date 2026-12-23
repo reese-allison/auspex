@@ -16,6 +16,7 @@ from pathlib import Path
 
 TLC_JAR = "tla2tools.jar"
 COMMUNITY_JAR = "CommunityModules-deps.jar"
+COMMUNITY_VAR = "COMMUNITY_MODULES_JAR"
 OLDEST_JAVA = 11
 RUN_FOLDERS = (".tlc-out", ".tlc-runs")  # what tlc.py and tlc_check.py write beside a spec
 HOST_FLAG = "--allow-host-access"  # the switch every script that starts TLC on a user's spec has
@@ -82,14 +83,20 @@ def jar_path(tools: Path) -> Path:
     return Path(os.environ.get("TLA2TOOLS_JAR") or os.environ.get("TLA2TOOLS") or tools / TLC_JAR)
 
 
+def community_path(*folders: Path) -> Path | None:
+    """CommunityModules-deps.jar: $COMMUNITY_MODULES_JAR when set, else the one in the first of `folders`
+    that has it."""
+    given = os.environ.get(COMMUNITY_VAR)
+    places = [Path(given)] if given else [folder / COMMUNITY_JAR for folder in folders]
+    return next((p for p in places if p.is_file()), None)
+
+
 def classpath(jar: Path, *folders: Path) -> str:
-    """The jar plus CommunityModules-deps.jar from the first of `folders` that has it."""
-    parts = [str(jar)]
-    for folder in folders:
-        if (folder / COMMUNITY_JAR).is_file():
-            parts.append(str(folder / COMMUNITY_JAR))
-            break
-    return os.pathsep.join(parts)  # ";" on Windows, ":" elsewhere
+    """The jar plus the CommunityModules one, if there is one."""
+    community = community_path(*folders)
+    if not community and os.environ.get(COMMUNITY_VAR):
+        raise SetupError(f"{COMMUNITY_VAR} points at {os.environ[COMMUNITY_VAR]}, and there is no such file")
+    return os.pathsep.join(str(p) for p in (jar, community) if p)  # ";" on Windows, ":" elsewhere
 
 
 def inside(folder: Path, path: Path) -> Path:

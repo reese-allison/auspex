@@ -24,6 +24,10 @@ STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
 FAIRNESS = ("WF_", "SF_")
 BULLETS = ("/\\", "\\/")
 OPEN = {"(": (")",), "[": ("]", "]_"), "{": ("}",), "<<": (">>", ">>_")}
+# Words that an expression comes after, and symbols that end one.
+NOT_A_VALUE = {"IF", "THEN", "ELSE", "LET", "IN", "CASE", "OTHER", "CHOOSE", "LAMBDA", "DOMAIN", "SUBSET",
+               "UNION", "ENABLED", "UNCHANGED", "EXCEPT", "ASSUME", "PROVE"}
+AFTER_VALUE = (")", "]", "}", ">>", "'", "@", "^+", "^*", "^#")
 CLOSE = tuple(c for closers in OPEN.values() for c in closers)
 
 
@@ -91,6 +95,15 @@ def matching(toks: Sequence[Tok], i: int) -> int:
             if not waiting:
                 return j
     return len(toks) - 1
+
+
+def between_cases(toks: Sequence[Tok], i: int) -> bool:
+    """Does the `[]` at `i` stand between two arms of a CASE? Then it follows a whole expression, and the
+    `[]` that means "always" never does."""
+    before = toks[i - 1] if i else None
+    if before is None or before.text in NOT_A_VALUE:
+        return False
+    return before.kind in ("id", "str") or before.text in AFTER_VALUE
 
 
 def nesting(tok: Tok) -> int:

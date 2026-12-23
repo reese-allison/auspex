@@ -12,6 +12,7 @@ from support import TINY_CFG, TINY_SPEC, TempDirCase, needs_tlc, run, write
 
 import mutate
 import tla_cfg
+import tlc_check
 from suite_audit import CheckResult
 from suite_manifest import Check
 
@@ -285,6 +286,71 @@ class ReCheckAlone(TempDirCase):
             run_.recheck_alone()
         self.assertEqual(asked, [("m1-only-Last", ["Last", "TypeOK"]), ("m2-only-Last", ["Last", "TypeOK"])])
         self.assertEqual(run_.kills["Last"], ["m2"])
+
+
+class KeptVerdicts(TempDirCase):
+    """What a run found stays found, for the next one with the same spec, cfg and options."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.spec = write(self.tmp / "Tiny.tla", TINY_SPEC)
+        write(self.tmp / "MC.cfg", TINY_CFG)
+        self.ran: list[str] = []
+        self.stop_at = 99
+
+    def tlc(self, check: Check, *_: object) -> CheckResult:
+        self.ran.append(check.name)
+        if len(self.ran) == self.stop_at:
+            raise KeyboardInterrupt
+        log = write(self.tmp / "logs" / f"{check.name}.log", check.name)
+        if check.kind == "main":
+            return CheckResult(check, "pass", ok=True, log_file=str(log), seconds=30)
+        return CheckResult(check, "safety", ok=True, violated=["Bounded", "ReachesTop"], log_file=str(log))
+
+    def go(self, *extra: str) -> str:
+        self.ran = []
+        runner = tlc_check.Runner("java", write(self.tmp / "t.jar", ""), self.tmp / "logs")
+        args = ["mutate.py", "run", str(self.spec), "--cfg", "MC.cfg", "--json", str(self.tmp / "m.json")]
+        with mock.patch.object(mutate, "make_runner", return_value=runner), \
+                mock.patch.object(tlc_check, "run_tlc", side_effect=self.tlc), \
+                mock.patch("sys.argv", [*args, *extra]), \
+                mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(mutate.main(), 0)
+        return out.getvalue()
+
+    def test_stopped_and_started_again(self) -> None:
+        count = len(mutate.find_mutants(TINY_SPEC, TINY_CFG, mutate.OPS))
+        self.stop_at = 4
+        with self.assertRaises(KeyboardInterrupt):
+            self.go()
+        self.stop_at = 99
+        said = self.go()
+        self.assertEqual(len(self.ran), count - 2)
+        self.assertIn(f"... 2 of {count} verdicts are there from an earlier run", said)
+        about = round((count - 2) * 30 / 60)
+        self.assertIn(f"... {count - 2} mutants to run, one at a time. The unmutated spec took 30 "
+                      f"seconds, so about {about} min; each may run for 150 seconds", said)
+        doc = json.loads((self.tmp / "m.json").read_text(encoding="utf-8"))
+        self.assertEqual({m["log_file"].split("/")[0] for m in doc["mutants"]}, {"logs"})
+        self.assertEqual({m["action"] for m in doc["mutants"]}, {"Inc", "Reset", "Spec"})
+
+        write(self.spec, TINY_SPEC.replace("Reset ==", "\\* A comment moves the lines below it.\nReset =="))
+        self.assertNotIn("one at a time", self.go())
+        self.assertEqual(self.ran, [])
+        self.go("--again")
+        self.assertEqual(len(self.ran), count + 1)
+        self.go("--timeout", "9")  # another limit, so other verdicts
+        self.assertEqual(len(self.ran), count + 1)
+        write(self.spec, TINY_SPEC.replace("x' = 0", "x' = 1"))
+        self.go()
+        self.assertEqual(len(self.ran), count + 1)
+
+    def test_a_label_is_the_place_in_pluscal(self) -> None:
+        spec = ("---- MODULE P ----\n(* --fair algorithm P\nvariables x = 0;\n"
+                "fair process w \\in {1, 2}\nbegin\n  Wait: await x < 2;\n    x := x + 1;\n"
+                "end process;\nend algorithm; *)\n====\n")
+        got = {(m.op, m.action) for m in mutate.find_mutants(spec, "", mutate.OPS)}
+        self.assertEqual(got, {("fairness", ""), ("guard", "Wait"), ("compare", "Wait"), ("assign", "Wait")})
 
 
 if __name__ == "__main__":

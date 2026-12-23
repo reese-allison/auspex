@@ -138,8 +138,11 @@ person has to approve it.
   always empty, fairness no run can meet,
 - a behavior that takes for granted what a liveness property has to show (`<>`, `~>` or a plain `[]` in
   `Spec`; say it with `WF_` or `SF_`),
-- a main check under 50 states, a single actor, `SYMMETRY`, another `SPECIFICATION`,
+- a main check under 50 states, a set of one that steps are taken for (`\E w \in Workers : Step(w)`, over a
+  constant or a variable), `SYMMETRY`, another `SPECIFICATION`,
 - jars that aren't the pinned build, and a waiver a person hasn't approved.
+
+What needs no TLC is refused before the first check runs.
 
 A spec that loads a module able to run commands or touch files (`IOUtils`, `Json`, `CSV`) is
 refused by every script. `--allow-host-access` turns that off; use it only on a spec you trust. So is a file
@@ -168,7 +171,8 @@ behavior only. A mutant that ran out of time (5 times the unmutated run, at leas
 verdict: give every counter a finite range in `TypeOK`, so one that drops a bound stops by itself. One that
 ends in an evaluation error has none either. It exits 1 when a property breaks under no mutant, since that property may be
 vacuous. That is a prompt to look: an action or liveness property often needs a hand-written
-mutant, and once a suite mutant breaks it, the property is covered. A surviving mutant changes
+mutant, and once a suite mutant breaks it, the property is covered. It says first how many mutants there are and
+about how long they take, and keeps each verdict: run again, it only judges what changed (`--again` for all). A surviving mutant changes
 nothing that matters, or shows a missing property. Copy the ones worth keeping into the suite
 with a `targets` field.
 

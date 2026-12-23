@@ -209,6 +209,9 @@ expects one is also met by the other; use the one that says what you meant, and 
 
 `cfg_append` adds lines to a copy of `cfg`. `cfg_text` replaces the cfg entirely.
 
+`"plant_bugs_in": "main: safety + liveness"`, beside `"checks"`, names the main check whose `cfg` file
+`stage.py finish check` gives to `mutate.py`. Without it that is the first main check with a `cfg` file.
+
 The runner refuses a manifest whose checks can't show anything, before TLC starts: a witness that
 expects `pass` (or leaves `expect` out), a `main` or witness check with `mutate`, a waiver
 without a reason in words, and `tlc_args` that could swap the config, hide a failure or write files. Allowed

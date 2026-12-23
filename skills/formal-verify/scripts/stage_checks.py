@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -13,14 +12,16 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TypedDict
 
-from concern import CommandRun, Concern, NotBuilt, read_json, sha
+import mutate
+from concern import CommandRun, Concern, NotBuilt, read_json
 from requirement_pages import ID_FORM
 from suite_audit import find_cites
-from suite_report import file_digest, plugin_version
-from tla_cfg import claims
+from suite_manifest import Check
+from suite_report import file_digest
+from survivors import MutantRow, explained, unexplained
+from tla_cfg import cfg_names, claims, parse_cfg
 from tla_env import HOST_FLAG, inside, jar_path, read_text, tools_dir
 from tla_text import host_note
-from tlc_check import has_pluscal
 
 HERE = Path(__file__).resolve().parent
 TLA = HERE.parents[1] / "tlaplus-model" / "scripts"
@@ -55,13 +56,8 @@ class SuiteDoc(TypedDict):
     frozen_problems: list[FrozenProblem]
 
 
-class MutantRow(TypedDict):
-    id: str
-    status: str
-
-
 class MutateDoc(TypedDict, total=False):
-    made_from: str  # what plant_bugs adds: see planted_in
+    made_from: str  # see Source.fingerprint in mutate.py
     limit_seconds: int
     unbroken: list[str]
     timed_out: list[str]
@@ -213,18 +209,35 @@ def do_draft(run: Run) -> None:
 
 def do_check(run: Run) -> None:
     table_and_suite(run)  # the check stage may change checks.json, so look again
-    check_suite(run)
-    cfg = next((c.cfg for c in run.c.manifest().checks if c.kind == "main" and c.cfg), None)
-    run.need(cfg, 'give a main check in checks.json a "cfg" file, so mutate.py can plant bugs in that model')
-    if not run.why:
-        plant_bugs(run, str(cfg))
+    bugs = run.c.manifest().bug_model()
+    run.need(bugs, 'give a main check in checks.json a "cfg" file, so mutate.py can plant bugs in that model')
+    if bugs and not run.why:  # TLC would change nothing about these
+        check_suite(run)
+        if not run.why:
+            note_bug_model(run, bugs)
+            plant_bugs(run, str(bugs.cfg))
+
+
+def note_bug_model(run: Run, bugs: Check) -> None:
+    """Bugs planted in a model without liveness can't show that a liveness property fails."""
+    spec = run.c.spec()
+
+    def live(cfg_text: str) -> set[str]:
+        return {p for p in cfg_names(parse_cfg(cfg_text), "PROPERTY") if spec.is_temporal(p)}
+
+    lost = set().union(*map(live, run.c.main_cfgs()))
+    if lost and not live(read_text(run.c.manifest().spec.parent / str(bugs.cfg))):
+        run.notes.append(f"the bugs are planted in '{bugs.name}', which checks no liveness property, so a "
+                         "dropped fairness always survives, and only hand-written mutants can break "
+                         f"{listed(lost)}. "
+                         'To plant them in another main check, name it in checks.json: "plant_bugs_in"')
 
 
 def check_suite(run: Run) -> None:
     approved = ["--approved", str(run.c.approved_path)] if run.c.approved_path.is_file() else []
     report = run.to_write("suite.json")
     code, _ = run.command(TLA / "tlc_check.py", "suite", "checks.json", "--strict", "--evidence", "evidence",
-                          *run.host, *run.workers, *approved)
+                          *([] if run.a.again else ["--resume"]), *run.host, *run.workers, *approved)
     if not run.need(code in FINISHED and report.is_file(),
                     f"tlc_check.py suite couldn't run (exit {code}): {run.error}"):
         return
@@ -244,17 +257,6 @@ def check_suite(run: Run) -> None:
     run.why += [p for p in doc["audit_problems"] if p not in asked]
 
 
-def planted_in(run: Run, cfg: str) -> str:
-    """A digest of all that decides how the planted bugs end: the cfg, every definition it names with
-    what that rests on, and the tools. A comment, a witness or a word in SPEC.md isn't part of it."""
-    spec, text = run.c.spec(), read_text(run.c.manifest().spec.parent / cfg)
-    named = sorted({w for w in re.findall(r"\w+", text) if w in spec.defs})
-    tools = [plugin_version(), *(file_digest(f) for f in (TLA / "mutate.py", jar_path(tools_dir())))]
-    # The translation, which is what `spec` reads, may be older than the algorithm it was made from.
-    source = [file_digest(m.path) for m in spec.modules.values() if has_pluscal(read_text(m.path))]
-    return sha(json.dumps([text, [[n, spec.digest(n)] for n in named], tools, source]))
-
-
 def planted_before(run: Run, made_from: str) -> bool:
     """Are the bugs `mutate.py` planted last time the ones it would plant now? Only a file that still
     is what the last check stage wrote counts."""
@@ -268,7 +270,8 @@ def planted_before(run: Run, made_from: str) -> bool:
 
 
 def plant_bugs(run: Run, cfg: str) -> None:
-    path, made_from = run.c.dir / "evidence" / "mutate.json", planted_in(run, cfg)
+    path = run.c.dir / "evidence" / "mutate.json"
+    made_from = mutate.load(run.c.manifest().spec, cfg).fingerprint(jar_path(tools_dir()))
     if planted_before(run, made_from):
         run.notes.append(f"planted bugs not run again: the behavior, the properties and {cfg} haven't "
                          "changed")
@@ -276,12 +279,11 @@ def plant_bugs(run: Run, cfg: str) -> None:
         run.to_write("mutate.json")
         spec = os.path.relpath(run.c.manifest().spec, run.c.dir)
         code, _ = run.command(TLA / "mutate.py", "run", spec, "--cfg", cfg, "--log-dir",
-                              str(Path(".tlc-runs") / "mutate"), "--json", "evidence/mutate.json", *run.host,
-                              *run.workers)
+                              str(Path(".tlc-runs") / "mutate"), "--json", "evidence/mutate.json",
+                              *(["--again"] if run.a.again else []), *run.host, *run.workers)
         if not run.need(code in FINISHED and path.is_file(),
                         f"mutate.py couldn't run (exit {code}): {run.error}"):
             return
-        run.c.write_json(path, {**json.loads(path.read_text(encoding="utf-8")), "made_from": made_from})
     note_mutants(run, json.loads(path.read_text(encoding="utf-8")))
 
 
@@ -299,12 +301,13 @@ def note_mutants(run: Run, m: MutateDoc) -> None:
     if "error" in ended:
         run.notes.append(f"planted bugs TLC couldn't judge (evaluation error): {', '.join(ended['error'])}; "
                          "they show nothing, so SPEC.md must not count them as caught")
-    if "survived" in ended:
-        run.notes.append(f"planted bugs nothing caught: {', '.join(ended['survived'])} (see "
-                         "evidence/mutate.json); SPEC.md must say why each is harmless")
+    said = run.c.page.section("Survivors")
+    run.notes += [*unexplained(m["mutants"], said), *explained(m["mutants"], said)]
 
 
 def do_handoff(run: Run) -> None:
+    planted = read_json(run.c.dir / "evidence" / "mutate.json", MutateDoc())
+    run.notes += unexplained(planted.get("mutants", []), run.c.page.section("Survivors"))
     run.command(HERE / "correspondence_check.py", ".", "--root", run.a.root, "--handoff",
                 what="the map isn't complete")
     if run.need((run.c.dir / "trace.json").is_file(), "trace.json is missing"):

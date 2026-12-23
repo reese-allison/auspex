@@ -133,6 +133,20 @@ Two == x = 0 /\\ [][Next \\/ x' = 2]_x""")
         self.assertEqual(spec.assumptions("Plain"), [])
         self.assertEqual([spec.steps(n) for n in ("Spec", "Plain", "Two")], [{"Next"}, {"Next"}, set()])
 
+    def test_the_arms_of_a_case_are_not_always(self) -> None:
+        def assumed(says: str) -> list[str]:
+            return self.spec(TINY_SPEC.replace("WF_vars(Next)", says)).assumptions("Spec")
+        for says in ("WF_vars(Pick)", "(CASE x = 1 -> TRUE [] x = N -> FALSE [] OTHER -> x' = 1)",
+                     'x = (CASE N = 1 -> "a" [] N \\in {2} -> x\' [] f[x] -> (1) [] OTHER -> 1)'):
+            pick = "Next ==\n  CASE x = 1 -> x' = 2\n    [] x = N -> x' = 0\n    [] OTHER -> FALSE\n\nPick =="
+            with self.subTest(says):
+                spec = TINY_SPEC.replace("WF_vars(Next)", says).replace("Next ==", pick)
+                self.assertEqual(self.spec(spec).assumptions("Spec"), [])
+        for says in ("(CASE x = 1 -> [](x = 1) [] OTHER -> TRUE)", "(IF x = 1 THEN [](x < 9) ELSE TRUE)",
+                     "(CASE x = 1 -> TRUE [] OTHER -> [](x < 9))"):
+            with self.subTest(says):
+                self.assertEqual(len(assumed(says)), 1)
+
     def test_a_header_after_a_double_line(self) -> None:
         # TLC passes over the first of these. Reading it would show a module TLC never sees.
         m = self.module("==== MODULE M ----\nA == 1\n====\n---- MODULE M ----\nB == 1\n====\n")

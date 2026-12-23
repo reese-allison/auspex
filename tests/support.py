@@ -42,8 +42,8 @@ needs_community = unittest.skipUnless(
     HAVE_COMMUNITY, f"needs Java, tla2tools.jar and CommunityModules-deps.jar in {TOOLS}")
 
 # Variables that change where the scripts look for tools; tests set them explicitly.
-TOOL_VARS = ("AUSPEX_TOOLS", "PROOF_SKILLS_TOOLS", "TLA2TOOLS", "TLA2TOOLS_JAR", "AUSPEX_TRACE",
-             "PYTHONIOENCODING")
+TOOL_VARS = ("AUSPEX_TOOLS", "PROOF_SKILLS_TOOLS", "TLA2TOOLS", "TLA2TOOLS_JAR", "COMMUNITY_MODULES_JAR",
+             "AUSPEX_TRACE", "PYTHONIOENCODING")
 
 
 def env(**extra: str) -> dict[str, str]:

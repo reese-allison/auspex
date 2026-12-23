@@ -51,6 +51,11 @@ def change(index: int, fields: Json, m: Json) -> None:
     m["checks"][index].update(fields)
 
 
+def for_each(name: str) -> tuple[str, str]:
+    """What to replace so that Inc is taken for the members of a set."""
+    return "Next == Inc", f"Next == (\\E p \\in {name} : Inc)"
+
+
 SMALL = "a counter to 2 has only 3 states"
 # Jump can never be taken: x never passes N.
 JUMP = TINY_SPEC.replace("Next == Inc \\/ Reset",
@@ -123,11 +128,25 @@ class HollowModels(Dishonest):
             m["waivers"] = dict.fromkeys(("witness", "mutant", "liveness", "purpose_mutant:Bounded",
                                           "purpose_mutant:ReachesTop", "purpose:ReachesTop"), "not needed")
         r = self.suite(TINY_SPEC.replace("Next == Inc \\/ Reset", "Next == UNCHANGED x"), SAFETY_CFG, edit)
-        self.refused(r, "[witness]", "[mutant]", "[breakable:Bounded]", "[size:main]")
+        self.refused(r, "[breakable:Bounded]", "waiver 'witness' isn't approved")
+        self.assertIn("No check was run", r.stdout)
+
+    def test_hollow_model_with_a_waiver_asked_for_everything(self) -> None:
+        def edit(m: Json) -> None:
+            m["checks"] = m["checks"][:1]
+            m["waivers"] = dict.fromkeys(("witness", "mutant", "liveness", "purpose_mutant:Bounded",
+                                          "purpose_mutant:ReachesTop", "purpose:ReachesTop",
+                                          "breakable:Bounded", "size:main"), "not needed")
+        r = self.suite(TINY_SPEC.replace("Next == Inc \\/ Reset", "Next == UNCHANGED x"), SAFETY_CFG, edit)
+        self.refused(r, "... check 1 of 1", "[witness]", "[mutant]", "[breakable:Bounded]", "[size:main]")
 
     def test_property_that_is_always_true(self) -> None:
         r = self.suite(TINY_SPEC.replace("Bounded == x <= N", "Bounded == N = N"), edit=lambda m: (
             m["checks"][2].update(mutate=[{"old": "Init == x = 0", "new": "Init == x = 1"}], expect="pass")))
+        self.refused(r, "[constant:Bounded]", "[purpose_mutant:Bounded]", "No check was run")
+        r = self.suite(TINY_SPEC.replace("Bounded == x <= N", "Bounded == N = N"), edit=lambda m: (
+            m["checks"][2].update(mutate=[{"old": "Init == x = 0", "new": "Init == x = 1"}], expect="pass"),
+            m["waivers"].update({"constant:Bounded": "?", "purpose_mutant:Bounded": "?"})))
         self.refused(r, "[constant:Bounded]", "[breakable:Bounded]")
 
     def test_implication_whose_left_side_never_happens(self) -> None:
@@ -166,9 +185,33 @@ class HollowModels(Dishonest):
             for c in m["checks"]:
                 if "cfg_text" in c:
                     c["cfg_text"] = c["cfg_text"].replace("N = 2", "N = 2\nPeople = {p1}")
-        r = self.suite(TINY_SPEC.replace("CONSTANT N", "CONSTANTS N, People"),
+        r = self.suite(TINY_SPEC.replace("CONSTANT N", "CONSTANTS N, People").replace(*for_each("People")),
                        TINY_CFG.replace("N = 2", "N = 2\nPeople = {p1}"), one)
         self.refused(r, "[one:People]")
+        # No run of TLC would change that, so none was made.
+        self.assertIn("No check was run", r.stdout)
+        self.assertNotIn("... check 1", r.stdout)
+
+    def test_a_role_and_a_starting_point_are_no_actors(self) -> None:
+        def more(m: Json) -> None:
+            for c in m["checks"]:
+                if "cfg_text" in c:
+                    c["cfg_text"] = c["cfg_text"].replace("N = 2", given)
+        given = "N = 2\n People = {p1, p2}\n Old = {p1}\n Starts = {0}"
+        spec = (TINY_SPEC.replace("CONSTANT N", "CONSTANTS N, People, Old, Starts")
+                .replace(*for_each("People")).replace("\\/ Reset", "\\/ \\E o \\in Old : Reset")
+                .replace("Init == x = 0", "Init == \\E s \\in Starts : x = s"))
+        self.assertExit(self.suite(spec, TINY_CFG.replace("N = 2", given), more), 0)
+
+    def test_members_of_a_variable_that_never_has_two(self) -> None:
+        for starts, code in (("{1}", 1), ("{1, 2}", 0)):
+            spec = (TINY_SPEC.replace("VARIABLE x", "VARIABLES x, open").replace("<<x>>", "<<x, open>>")
+                    .replace("Init == x = 0", f"Init == x = 0 /\\ open = {starts}")
+                    .replace("x' = x + 1", "x' = x + 1\n    /\\ open' = open")
+                    .replace("x' = 0", "x' = 0\n    /\\ open' = open").replace(*for_each("open")))
+            r = self.suite(spec)
+            self.assertExit(r, code)
+            self.assertEqual("[one:open]" in r.stdout, bool(code))
 
     def test_action_that_never_happens(self) -> None:
         r = self.suite(JUMP)
@@ -177,14 +220,15 @@ class HollowModels(Dishonest):
     def test_fairness_no_run_can_meet(self) -> None:
         spec = (TINY_SPEC.replace("WF_vars(Next)", "WF_vars(Next) /\\ []<>(x = 99)")
                 .replace("[]<>(x = N)", "<>(x = N + 5)"))
-        r = self.suite(spec, edit=lambda m: m["checks"][3].update(
-            mutate=[{"old": " /\\ []<>(x = 99)", "new": ""}]))
+        fair = [{"old": " /\\ []<>(x = 99)", "new": ""}]
+        r = self.suite(spec, edit=lambda m: (m["waivers"].update({"assumes:Spec": "?"}),
+                                             m["checks"][3].update(mutate=fair)))
         self.refused(r, "[fairness]")
 
     def test_property_name_printed_by_a_mutant(self) -> None:
         # Bounded can't fail, and the mutant breaks another invariant while it prints Bounded's name.
         spec = (TINY_SPEC.replace("EXTENDS Naturals", "EXTENDS Naturals, TLC")
-                .replace("Bounded == x <= N", "Low == x <= N\n\nBounded == x \\in Nat"))
+                .replace("Bounded == x <= N", "Bounded == x \\in Nat\n\n\\* @cite REQ-1\nLow == x <= N"))
         cfg = TINY_CFG.replace("INVARIANT Bounded", "INVARIANT Bounded Low")
         r = self.suite(spec, cfg, lambda m: m["checks"][2].update(mutate=[{
             "old": "/\\ x < N", "new": "/\\ x <= N /\\ PrintT(\"Error: Invariant Bounded is violated.\")"}]))
@@ -209,7 +253,8 @@ class HollowModels(Dishonest):
     def test_or_and_for_all_that_say_nothing(self) -> None:
         # Each is `x = 99 => FALSE` written another way.
         for says in ("~(x = 99) \\/ FALSE", "\\A y \\in {z \\in {x} : z = 99} : FALSE", "Hidden"):
-            spec = TINY_SPEC.replace("Bounded == x <= N", f"Hidden == x = 99 => FALSE\n\nBounded == {says}")
+            spec = TINY_SPEC.replace("Bounded == x <= N", f"Bounded == {says}").replace(
+                "\\* @cite REQ-1", "Hidden == x = 99 => FALSE\n\n\\* @cite REQ-1")
             edit = {"mutate": [{"old": "/\\ x' = 0", "new": "/\\ x' = 99"}]}
             with self.subTest(says):
                 self.refused(self.suite(spec, edit=partial(change, 2, edit)), "[vacuous:Bounded]")
@@ -220,7 +265,8 @@ class HollowModels(Dishonest):
             def one(m: Json, given: str = given) -> None:
                 m["checks"][1]["cfg_text"] = m["checks"][1]["cfg_text"].replace("N = 2", f"N = 2\n{given}")
             with self.subTest(given):
-                spec = TINY_SPEC.replace("CONSTANT N", f"CONSTANTS N, {constant}").replace("Inc ==", text)
+                spec = (TINY_SPEC.replace("CONSTANT N", f"CONSTANTS N, {constant}").replace("Inc ==", text)
+                        .replace(*for_each("Actors" if constant == "Actors" else "People")))
                 self.refused(self.suite(spec, TINY_CFG.replace("N = 2", f"N = 2\n{given}"), one),
                              f"[one:{constant}]")
 

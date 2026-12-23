@@ -15,6 +15,7 @@ from support import Json, TempDirCase, needs_community, needs_tlc, run, write
 from concern import Concern
 
 STAGE = support.FV_SCRIPTS / "stage.py"
+MUTATE = support.TLA_SCRIPTS / "mutate.py"
 SCHEMA: Json = json.loads(
     (support.ROOT / "skills" / "formal-verify" / "assets" / "stage.schema.json").read_text(encoding="utf-8"))
 ANN = ("--by", "ann", "--source", "PR 12, review of Dec 23")
@@ -178,6 +179,13 @@ class Purpose(StageCase):
         self.edit("SPEC.md", "- none", "- REQ-3: logging is not part of the protocol.")
         r = self.finish("purpose", 3)
         self.assertIn("left_out:REQ-3", [x["id"] for x in r["needs_approval"]])
+        self.edit("SPEC.md", "- REQ-3: logging is", "- REQ-3 in part: where it is logged: that is")
+        what = {x["id"]: x["what"] for x in self.finish("purpose", 3)["needs_approval"]}
+        self.assertEqual(what["left_out:REQ-3"], "REQ-3 (must) is left out in part; the rest is in the spec")
+
+    def test_the_folder_of_the_pages_is_seen_from_the_spec(self) -> None:
+        self.edit("SPEC.md", "Requirements: `req`", "Requirements: `formal/tiny/req`")
+        self.assertIn("as seen from tiny/ (`../../req`", self.finish("purpose", 1)["why"][-1])
 
     def test_pages_of_another_concern(self) -> None:
         write(self.dir / "req" / "REQ-3.md", "# REQ-3\nsomething else.\n")
@@ -414,6 +422,14 @@ class OldResults(StageCase):
         doc = json.loads((self.dir / "stage.json").read_text(encoding="utf-8"))
         return [c["command"][0] for c in doc["stages"]["check"]["commands"]]
 
+    def test_nothing_runs_twice_while_a_person_decides(self) -> None:
+        self.edit("checks.json", SMALL, "it is small")
+        self.finish("check", 3)
+        self.approve()
+        said = self.stage("finish", self.dir, "check", want=0).stderr
+        self.assertEqual(said.count("the last run has its verdict"), 4)
+        self.assertFalse((self.dir / ".tlc-runs" / "kept-suite.json").exists())
+
     def test_planting_the_same_bugs_twice(self) -> None:
         before = (self.dir / "evidence" / "mutate.json").read_bytes()
         self.edit("SPEC.md", "- A1: nothing else writes x.", "- A1: nothing else ever writes x.")
@@ -425,16 +441,48 @@ class OldResults(StageCase):
         self.assertEqual([x.split(":")[0] for x in r.stdout.splitlines() if x[0] != " "],
                          ["purpose", "draft", "check"])
         self.assertIn("planted bugs not run again", r.stdout)
-        self.assertIn("nothing caught: m", r.stdout)  # what a person has to know is said again
+        self.assertIn("NO REASON for", r.stdout)  # what a person has to know is said again
         self.assertEqual(self.scripts(), ["tlc_check.py"])
         self.assertEqual((self.dir / "evidence" / "mutate.json").read_bytes(), before)
         for old, new in (("INVARIANT Bounded", "INVARIANT Bounded\nCHECK_DEADLOCK TRUE"), ("\n", "\n")):
             self.edit("MC.cfg", old, new) if old != new else self.edit(
                 "evidence/mutate.json", '"made_from"', ' "made_from"')
-            self.finish("check", 0)
+            r = self.stage("finish", self.dir, "check", want=0)
+            self.assertIn("... check 1 of 4: main\n", r.stderr)  # the stage was over, so the suite runs anew
             self.assertEqual(self.scripts(), ["tlc_check.py", "mutate.py"])
         self.finish("check", 0, "--again")
         self.assertEqual(self.scripts(), ["tlc_check.py", "mutate.py"])
+
+    def test_what_was_run_by_hand_is_taken_over(self) -> None:
+        self.edit("MC.cfg", "INVARIANT Bounded", "INVARIANT Bounded\nCHECK_DEADLOCK TRUE")
+        by_hand = run(MUTATE, "run", self.dir / "Tiny.tla", "--cfg", "MC.cfg", cwd=self.tmp)
+        self.assertRegex(by_hand.stdout, r"\.\.\. \d+ mutants to run, one at a time\. .*so about 1 min")
+        self.edit("SPEC.md", "## Results", "## Survivors\n\n- `Reset`: nothing asks when x goes back.\n")
+        r = self.stage("finish", self.dir, "check", want=0)
+        self.assertIn("verdicts are there from an earlier run of the same spec", r.stderr)
+        self.assertNotIn("... mutant 1 of", r.stderr)
+        self.assertRegex(r.stdout, r"nothing caught, `Reset`: \d \(m.*\)\. SPEC\.md says: nothing asks when")
+        self.assertNotIn(str(self.tmp), (self.dir / "evidence" / "mutate.json").read_text(encoding="utf-8"))
+        r = self.stage("finish", self.dir, "check", "--again", want=0)
+        self.assertIn("... mutant 1 of", r.stderr)
+        self.edit("SPEC.md", "- `Reset`: nothing asks", "- nothing asks")
+        self.assertIn("NO REASON for", self.stage("finish", self.dir, "handoff", want=1).stdout)
+
+    def test_bugs_in_a_model_without_liveness(self) -> None:
+        m = json.loads((self.dir / "checks.json").read_text(encoding="utf-8"))
+        write(self.dir / "Safe.cfg", support.TINY_CFG.replace("PROPERTY ReachesTop\n", ""))
+        m["checks"].insert(0, {"name": "safe", "kind": "main", "cfg": "Safe.cfg", "expect": "pass"})
+        m["waivers"]["size:safe"] = SMALL
+        write(self.dir / "checks.json", json.dumps(m, indent=2))
+        told = "planted in 'safe', which checks no liveness property"
+        self.finish("check", 3)
+        self.approve()
+        r = self.stage("finish", self.dir, "check", want=0)
+        self.assertIn(told, r.stdout)
+        self.assertIn("only hand-written mutants can break ReachesTop", r.stdout)
+        m["plant_bugs_in"] = "main"
+        write(self.dir / "checks.json", json.dumps(m, indent=2))
+        self.assertNotIn(told, self.stage("finish", self.dir, "check", want=0).stdout)
 
     def test_verify_believes_no_stored_result(self) -> None:
         safe = self.tmp / "safe" / "approved.json"
@@ -462,6 +510,10 @@ class OldResults(StageCase):
         self.assertExit(r, 1)
         self.assertIn("tlc_check.py suite couldn't run (exit 2)", r.stdout)
         self.assertFalse((self.dir / "evidence" / "suite.json").exists())
+        r = run(STAGE, "finish", self.dir, "check", env_vars=support.env(AUSPEX_TOOLS=str(self.tmp / "none")))
+        self.assertExit(r, 2)
+        for variable in ("AUSPEX_TOOLS", "TLA2TOOLS_JAR", "COMMUNITY_MODULES_JAR"):
+            self.assertIn(variable, r.stderr)
 
     def test_a_spec_no_script_can_read(self) -> None:
         self.edit("Tiny.tla", "/\\ x < N", "/\\ x < N + 1")  # Bounded is false now

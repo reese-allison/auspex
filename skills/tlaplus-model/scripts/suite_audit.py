@@ -12,8 +12,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from requirement_pages import ID_FORM, markdown_files, requirement_pages
-from suite_manifest import Check, Cites, Manifest
-from tla_cfg import NARROWING, assignments, cfg_constants, cfg_names, claims, model_of, parse_cfg
+from suite_manifest import Check, Cites, Manifest, effective_cfg
+from tla_cfg import (
+    NARROWING,
+    assignments,
+    cfg_constants,
+    cfg_names,
+    checked_names,
+    claims,
+    model_of,
+    parse_cfg,
+)
 from tla_text import Spec
 
 CITE_TAG = re.compile(r"@cite\s+([^\s*)][^\n*)]*)")
@@ -44,6 +53,17 @@ class CheckResult:
                 "actions": dict(self.actions), "seconds": self.seconds,
                 "targets": list(self.check.targets),
                 "cfg_text": self.cfg_text, "log_file": self.log_file, "note": self.note}
+
+
+def foreseen(manifest: Manifest) -> list[CheckResult]:
+    """Each check as if it ended the way it has to, and broke all it can. A rule that fails on these fails
+    whatever TLC finds, so there is no need to run anything first."""
+    out = []
+    for c in manifest.checks:
+        text = effective_cfg(c, manifest.spec.parent)
+        out.append(CheckResult(c, "safety" if c.expect == "violation" else c.expect, ok=True, cfg_text=text,
+                               violated=[] if c.expect == "pass" else checked_names(parse_cfg(text))))
+    return out
 
 
 @dataclass(frozen=True)

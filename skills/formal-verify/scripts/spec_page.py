@@ -22,6 +22,7 @@ from tla_env import read_text
 ID = re.compile(r"\b[A-Za-z]+-\d+\b")
 PLACEHOLDER = re.compile(r"(?<!<)<[A-Za-z][^<>\n]{3,}>(?!>)")
 IDS_FIRST = re.compile(r"^[-*] ((?:`?[A-Za-z]+-\d+`?(?:, | and )?)+)")  # "- REQ-3, REQ-4: the reason"
+IN_PART = re.compile(r"^[^:]*\b(?:in part|partly)\b")  # "REQ-5 in part: the reason"
 PROPERTY_CELLS = 4  # name, kind, meaning, cites
 SECTIONS = ("Purpose", "Assumptions", "Properties")
 
@@ -124,7 +125,9 @@ class SpecPage:
             out.append("the property table has no rows of the form | `Name` | kind | meaning | REQ-n |")
         folder, written, _ = self.source
         if folder is None:
-            return [*out, "SPEC.md needs a line \"Requirements: `<folder>`\" naming a folder that exists"]
+            out.append("SPEC.md needs a line \"Requirements: `<folder>`\" naming a folder that exists, "
+                       f"as seen from {self.folder.name}/ (`../../req` for req/ at the repo root)")
+            return out
         return [*out, *self.bad_pages(written), *self.uncovered(written)]
 
     def bad_pages(self, folder: str) -> list[str]:

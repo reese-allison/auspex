@@ -65,6 +65,15 @@ class Classpath(TempDirCase):
         with mock.patch.object(tla_env, "os", fake):
             self.assertEqual(tla_env.classpath(self.jar, self.tmp).count(";"), 1)
 
+    def test_the_variable_names_the_file(self) -> None:
+        write(self.tmp / "CommunityModules-deps.jar", "")
+        mine = write(self.tmp / "mine.jar", "")
+        with mock.patch.dict(os.environ, {"COMMUNITY_MODULES_JAR": str(mine)}):
+            self.assertEqual(tla_env.classpath(self.jar, self.tmp), f"{self.jar}{os.pathsep}{mine}")
+            mine.unlink()
+            with self.assertRaisesRegex(tla_env.SetupError, "COMMUNITY_MODULES_JAR points at .*mine.jar"):
+                tla_env.classpath(self.jar, self.tmp)
+
     def test_tla2tools_env_overrides(self) -> None:
         with mock.patch.dict(os.environ, {"TLA2TOOLS": str(self.jar), "TLA2TOOLS_JAR": ""}):
             self.assertEqual(tla_env.jar_path(self.tmp / "empty"), self.jar)
@@ -298,6 +307,13 @@ class CommandLineWithTLC(TempDirCase):
         r = run(TLC, self.dir / "Broken.tla", "--config", "MC.cfg")
         self.assertExit(r, 150)
         self.assertIn("RESULT: parse/semantic error (SANY)", r.stdout)
+
+    def test_a_formula_of_the_wrong_level(self) -> None:
+        write(self.dir / "Tiny.tla", TINY_SPEC.replace("Bounded == x <= N", "Bounded == (x' <= N)'"))
+        r = run(TLC, self.dir / "Tiny.tla", "--sany-only")
+        self.assertExit(r, 150)
+        self.assertIn("Level error", r.stdout)
+        self.assertNotIn("Linting of", r.stdout)
 
     def test_sany_only(self) -> None:
         r = run(TLC, self.dir / "Tiny.tla", "--sany-only")

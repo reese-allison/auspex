@@ -8,20 +8,22 @@ On top of suite_audit.py's rules, strict mode
   - refuses models too small to matter and cfg settings that change what TLC explores,
   - wants the pinned build of TLC, and no assumption about whole runs besides fairness,
   - runs checks it writes itself: does each left side of `=>` and `~>` ever happen, does each set a
-    property speaks about ever have a member, and can any run meet the fairness conditions? These
-    are the only rules here that cost a TLC run.
+    property speaks about ever have a member, does a variable whose members act ever have two, and can
+    any run meet the fairness conditions? These are the only rules here that cost a TLC run.
+
+What is wrong whatever TLC finds is said before anything runs: see `before_running`.
 """
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from suite_actors import Actors
 from suite_approved import Approved, behaviors, granted_waivers
 from suite_audit import Audit, CheckResult, Problem, is_claim
 from suite_manifest import SAFE_ARGS
-from tla_cfg import CHECKING, Model, cfg_constants, cfg_names, claims, model_of, parse_cfg, without_sections
+from tla_cfg import CHECKING, Model, cfg_names, claims, model_of, parse_cfg, without_sections
 from tla_text import HOST_MODULES, PURE_MODULES, LeftSide
 from tla_tokens import tokens
 
@@ -29,7 +31,6 @@ MIN_STATES = 50
 # Operators that change what TLC explores, or that give a different answer on each run.
 ENGINE = {"TLCSet", "TLCGet", "TLCGetOrDefault", "TLCGetAndSet", "RandomElement", "RandomSubset",
           "RandomSetOfSubsets", "TestRandomSetOfSubsets", "JavaTime", "PickSuccessor"}
-ONE_ACTOR = re.compile(r"\{[^,{}]*\}|(\d+)\.\.\1")  # a set of one, or 1..1
 NEVER = "AuspexNever"
 MODULE = "AuspexGenerated"
 
@@ -45,7 +46,7 @@ class Generated:
     """One run built from the spec, and what it was for."""
 
     run: CheckResult
-    prop: str | None = None  # None for the fairness check
+    prop: str | None = None  # None when it is about the behavior
     left_side: str = ""
 
     def as_json(self) -> dict[str, object]:
@@ -66,17 +67,29 @@ class Strict:
         # Each property, and the main check its evidence comes from.
         self.where = {p: self.home(p) or next(iter(self.homes(p).values())) for p in audit.checked()}
 
+    def before_running(self) -> list[Problem]:
+        """For an audit of `foreseen` results: what is wrong whatever TLC finds, and what no waiver was asked
+        for. A waiver that waits for its approval is no reason to stop: the person who gives it wants to
+        know how the rest went."""
+        found = [*self.audit.broken_rules(), *self.manifest_rules(), *self.check_rules(),
+                 *self.what_tlc_explores(), *self.breakable(), *self.same_model(), *self.alone_everywhere()]
+        return [p for p in found if not (p.key and p.key in self.manifest.waivers)]
+
     def problems(self, run: RunCheck) -> list[Problem]:
         """Every broken rule that no approved waiver covers."""
         found = [*self.unapproved(), *self.audit.broken_rules(), *self.manifest_rules(), *self.check_rules(),
                  *self.what_tlc_explores(), *self.breakable(), *self.big_enough(), *self.same_model(),
-                 *self.left_sides(run), *self.fairness(run)]
+                 *self.never_two(run), *self.left_sides(run), *self.fairness(run)]
         return [p for p in found if not (p.key and p.key in self.waived)]
 
     # ----------------------------------------------------------------- the manifest
     def unapproved(self) -> Iterator[Problem]:
         for key, reason in self.manifest.waivers.items():
             yield Problem(f"waiver '{key}' isn't approved ({reason})", key)
+
+    def waiting(self) -> list[Problem]:
+        """The waivers a person has yet to approve."""
+        return [p for p in self.unapproved() if p.key not in self.waived]
 
     def manifest_rules(self) -> Iterator[Problem]:
         if self.unpinned:
@@ -152,22 +165,14 @@ class Strict:
             if n < MIN_STATES:
                 yield Problem(f"'{r.check.name}' has {n} distinct states, under the minimum of {MIN_STATES}",
                               f"size:{r.check.name}")
-            for constant in sorted(cfg_constants(r.cfg_text)):
-                name = re.split("=|<-", constant)[0]
-                if self.one_actor(name, constant[len(name):]):
-                    yield Problem(f"{constant}: with fewer than two, nothing can interfere", f"one:{name}")
+            yield from (alone(*given) for given in Actors(self.spec, r.cfg_text).alone().items())
 
-    def one_actor(self, name: str, given: str) -> bool:
-        """Is this constant a set of one, or the number 1 that the spec counts its actors up to?"""
-        value, seen = given.lstrip("=<-"), set[str]()
-        while given.startswith("<-") and value in self.spec.defs and value not in seen:
-            seen.add(value)
-            value = "".join(t.text for t in self.spec.defs[value][0].body)
-        if value in ("0", "1"):
-            words = " ".join(t.text for m in self.spec.modules.values() for t in m.toks)
-            counted = rf"(1 \.\.|0 \.\.(?= {name} - 1\b)) {name}(?!\w)"
-            return re.search(rf"(?<!\S){counted}", words) is not None
-        return ONE_ACTOR.fullmatch(value) is not None
+    def alone_everywhere(self) -> Iterator[Problem]:
+        """One actor in every main check. With two in some of them it takes the results to say whether the
+        evidence comes from there."""
+        each = [Actors(self.spec, r.cfg_text).alone() for r in self.mains]
+        if each:
+            yield from (alone(name, given) for name, given in each[0].items() if all(name in x for x in each))
 
     def same_model(self) -> Iterator[Problem]:
         """Same constants is not enough here: a witness may not run under another SPECIFICATION."""
@@ -188,6 +193,28 @@ class Strict:
     def never(self, formula: str) -> str:
         """A module that says `formula` holds throughout."""
         return f"---- MODULE {MODULE} ----\nEXTENDS {self.spec.root}\n{NEVER} ==\n  {formula}\n====\n"
+
+    def never_two(self, run: RunCheck) -> Iterator[Problem]:
+        """`\\E x \\in open : Step(x)` over a variable: no constant says how many act at once, so ask TLC for
+        a state with two."""
+        found = [(r, name, by) for r in self.covering()
+                 for name, by in Actors(self.spec, r.cfg_text).variables().items()]
+        for name in dict.fromkeys(name for _, name, _ in found):
+            ended = ""
+            for r in (r for r, n, _ in found if n == name and ended != "safety"):
+                cfg = without_sections(r.cfg_text, (*CHECKING, "SYMMETRY"))
+                got = run(f"two members of {name} at once",
+                          self.never(f"\\A auspexA, auspexB \\in {name} : auspexA = auspexB"),
+                          f"{cfg}INVARIANT {NEVER}\n", "safety")
+                self.generated.append(Generated(got, None, f"two members of {name}"))
+                ended = got.result
+            by = ", ".join(sorted({a for _, n, actions in found if n == name for a in actions}))
+            if ended == "pass":
+                yield Problem(f"{by} acts for a member of {name}, which never has two at once, so nothing "
+                              "can interfere", f"one:{name}")
+            elif ended != "safety":
+                yield Problem(f"couldn't check whether {name}, whose members act in {by}, ever has two: TLC "
+                              f"said {ended}", f"one:{name}")
 
     def left_sides(self, run: RunCheck) -> Iterator[Problem]:
         """`A => B` says nothing when A never happens, so ask TLC for a run where it does. The same for
@@ -228,3 +255,8 @@ class Strict:
             elif not got.ok:
                 yield Problem("couldn't check that the fairness conditions can be met: TLC said "
                               f"{got.result}", "fairness")
+
+
+def alone(name: str, given: str) -> Problem:
+    return Problem(f"{given}: steps are taken for its members, and with fewer than two nothing can interfere",
+                   f"one:{name}")

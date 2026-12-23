@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TypedDict, TypeVar, cast
 
 from correspondence_check import map_rows
-from spec_page import SECTIONS, SpecPage
+from spec_page import IN_PART, SECTIONS, SpecPage
 from suite_approved import (
     FORMAT,
     Approved,
@@ -350,7 +350,8 @@ class Concern:
         for i, why in self.page.left_out().items():
             page = self.page.pages.get(i.upper())
             if page:
-                yield from differs(f"left_out:{i}", f"{i} ({page.level}) is left out of the spec",
+                out = "in part; the rest is in the spec" if IN_PART.match(why) else "of the spec"
+                yield from differs(f"left_out:{i}", f"{i} ({page.level}) is left out {out}",
                                    self.granted.get("left_out", {}).get(i), why)
 
     def _waiver_items(self) -> Iterator[Item]:

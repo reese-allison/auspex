@@ -30,7 +30,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tla_env import HOST_FLAG, SetupError, read_spec, run_script, tolerant_output
-from tla_tokens import OPEN, STRING, Tok, blank, blank_comments, matching, nesting, normal, tokens
+from tla_tokens import (
+    OPEN,
+    STRING,
+    Tok,
+    between_cases,
+    blank,
+    blank_comments,
+    matching,
+    nesting,
+    normal,
+    tokens,
+)
 
 READER = 1  # raise it when the digest of an unchanged text changes: approved.json says which one made it
 
@@ -384,12 +395,13 @@ class Spec:
         names = [name, *sorted(self.closure(name) - {name})]
         return "\n\n".join(d.text for x in names for d in self.defs.get(x, []))
 
+    def leads_to_action(self, name: str) -> bool:
+        """Is it an action, or does it rest on one?"""
+        return any(self.defs[y][0].primes for y in self.closure(name) if y in self.defs)
+
     def next_actions(self, name: str = "Next") -> list[str]:
         """The named actions that make up the next-state relation, in order of first use."""
         out: dict[str, None] = {}
-
-        def leads_to_action(x: str) -> bool:
-            return any(self.defs[y][0].primes for y in self.closure(x) if y in self.defs)
 
         def visit(x: str, seen: tuple[str, ...]) -> None:
             for d in self.defs.get(x, []):
@@ -398,7 +410,7 @@ class Spec:
                     return
                 for t in d.body:
                     known = t.kind == "id" and t.text in self.defs and t.text not in seen
-                    if known and leads_to_action(t.text):
+                    if known and self.leads_to_action(t.text):
                         visit(t.text, (*seen, t.text))
 
         visit(name, (name,))
@@ -556,7 +568,7 @@ def about_runs(toks: Sequence[Tok]) -> bool:
     for i, t in enumerate(toks):
         if t.text in ("<>", "~>"):
             return True
-        if t.text == "[]":
+        if t.text == "[]" and not between_cases(toks, i):
             after = i + 1
             if after >= len(toks) or toks[after].text != "[" or toks[matching(toks, after)].text != "]_":
                 return True

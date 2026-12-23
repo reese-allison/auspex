@@ -23,7 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tlaplus-model" / "
 from setup_tla import INSTALL_JAVA, load_pins, pin_state
 from tla_env import (
     COMMUNITY_JAR,
+    COMMUNITY_VAR,
     TLC_JAR,
+    community_path,
     find_java,
     jar_path,
     no_java,
@@ -35,7 +37,7 @@ from tla_env import (
 
 COLOR = sys.stdout.isatty() and (os.name != "nt" or "WT_SESSION" in os.environ)
 RESULT_FORMAT = 1  # of --json
-SETUP = "run tlaplus-model/scripts/setup_tla.py"
+SETUP = "run tlaplus-model/scripts/setup_tla.py, or if you have it, set AUSPEX_TOOLS to its folder or"
 
 
 @dataclass(frozen=True)
@@ -75,8 +77,10 @@ def program(name: str) -> str | None:
     return (first_line([path, "--version"]) or path) if path else None
 
 
-def jar(path: Path, name: str) -> str | None:
+def jar(path: Path | None, name: str) -> str | None:
     """Where the jar is, and whether it is the build Auspex is checked with."""
+    if path is None:
+        return None
     pin = load_pins()[name]
     state = pin_state(path, pin)
     if state == "missing":
@@ -89,9 +93,10 @@ def survey(tools: Path) -> list[Tool]:
     return [
         tool("TLA+", "java", which_java(tools), f"{no_java()}. {INSTALL_JAVA}", required=True),
         # The same jar tlc.py uses: $TLA2TOOLS when set, else the one in the tools dir.
-        tool("TLA+", "tla2tools.jar", jar(jar_path(tools), TLC_JAR), SETUP, required=True),
-        tool("TLA+", "CommunityModules", jar(tools / COMMUNITY_JAR, COMMUNITY_JAR),
-             f"trace replay needs it; {SETUP}", required=True),
+        tool("TLA+", "tla2tools.jar", jar(jar_path(tools), TLC_JAR), f"{SETUP} TLA2TOOLS_JAR to the file",
+             required=True),
+        tool("TLA+", "CommunityModules", jar(community_path(jar_path(tools).parent, tools), COMMUNITY_JAR),
+             f"trace replay needs it; {SETUP} {COMMUNITY_VAR} to the file", required=True),
         tool("TLA+", "apalache-mc", program_path("apalache-mc"), "optional (symbolic/bounded checks)"),
         tool("TLA+", "quint", program("quint"), "optional: npm i -g @informalsystems/quint"),
         tool("Other", "python", f"{sys.version.split(maxsplit=1)[0]} ({sys.executable})", required=True),
@@ -101,6 +106,11 @@ def survey(tools: Path) -> list[Tool]:
 
 def missing_tools(rows: list[Tool]) -> list[str]:
     return [t.name for t in rows if t.required and not t.found]
+
+
+def what_to_do(rows: list[Tool]) -> str:
+    """Each tool that is missing, and how to get it."""
+    return "; ".join(f"{t.name}: {t.detail}" for t in rows if t.required and not t.found)
 
 
 def print_survey(tools: Path, rows: list[Tool]) -> None:
