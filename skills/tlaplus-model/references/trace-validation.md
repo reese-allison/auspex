@@ -19,7 +19,9 @@ This page is about `scripts/trace_check.py`, which writes the trace spec for you
 2. Put a `trace.json` next to the spec: the constants to use (strings for anything the code
    logs as a string), which variables are logged as lists but are sets in the spec, and which
    spec actions the code can't log (`free_actions`, with a `free_budget` of steps allowed
-   between two logged ones).
+   between two logged ones). A constant that is a record, a function or a set of those is written as
+   in the spec, and may use what the spec defines and its other constants:
+   `"Trees": "{[up |-> [t \\in Tickets |-> None]]}"`. A bare name stands for a model value.
 3. Replay the tests: `trace_check.py trace.json --all-actions --run python -m pytest -q`. It sets the
    trace variables, runs the command and replays only what that run wrote; a file passed by hand
    could be old or typed. A trace is one history from the spec's initial state, so a suite that

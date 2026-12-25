@@ -29,7 +29,9 @@ trace.json says how to read the traces against the spec:
   }
 
 Constants are TLA+ values. Use strings for anything the code logs as a string, since a JSON string
-never equals a TLC model value.
+never equals a TLC model value. A bare name is a model value, as in a TLC config. A value that a TLC
+config has no form for (a record, a function, a sequence, a set of those, 1..3) may use what the spec
+defines and its other constants: {"Trees": "{[up |-> [t \\in Tickets |-> None]]}"}.
 
 With a checks.json beside trace.json, the replay has to use the spec and the next-state relation its
 main checks use: a trace that fits a looser one shows nothing. Constants with another value than in
@@ -64,7 +66,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from suite_approved import behaviors
 from suite_audit import is_claim
 from suite_manifest import effective_cfg, load_manifest
-from tla_cfg import cfg_constants
+from tla_cfg import cfg_constants, cfg_overrides
 from tla_env import (
     HOST_FLAG,
     SetupError,
@@ -76,12 +78,14 @@ from tla_env import (
     tolerant_output,
 )
 from tla_text import Spec, host_note
+from tla_tokens import normal, tokens
 from tlc_output import violated_names
 from tlc_summarize import Limits, summarize_log
 from trace_inputs import (
     Config,
     Event,
     action_params,
+    check_constants,
     check_names,
     find_traces,
     free_actions,
@@ -117,6 +121,23 @@ def match_variable(name: str, *, is_set: bool) -> str:
     return f'    /\\ ("{name}" \\in DOMAIN Ev.vars => {name}\' = {value})'
 
 
+def values_module(spec: Spec, cfg: Config) -> str:
+    """The spec with a definition for each constant whose value a cfg can't hold.
+
+    It is a module of its own, below the one that reads the trace, so that no value can use what that one
+    loads (IOUtils can run commands). The brackets keep a value from being more than one expression.
+    """
+    return "\n".join([
+        f"---- MODULE Values_{spec.root} ----",
+        "\\* Written by trace_check.py from the constants in trace.json.",
+        f"EXTENDS {spec.root}, Sequences, Naturals, TLC",
+        "",
+        *(f"Const_{name} == ({value})" for name, value in cfg.expressions().items()),
+        "====",
+        "",
+    ])
+
+
 def trace_module(spec: Spec, actions: Sequence[str], cfg: Config) -> str:
     matches = [match_variable(v, is_set=v in cfg.sets) for v in spec.own_variables()]
     # Each step must also be one the whole next-state relation allows: a guard may sit there
@@ -132,7 +153,7 @@ def trace_module(spec: Spec, actions: Sequence[str], cfg: Config) -> str:
     return "\n".join([
         f"---- MODULE Trace_{spec.root} ----",
         "\\* Written by trace_check.py. Replays one logged trace through the spec.",
-        f"EXTENDS {spec.root}, Json, IOUtils, Sequences, Naturals, TLC",
+        f"EXTENDS Values_{spec.root}, Json, IOUtils, Sequences, Naturals, TLC",
         "",
         "TraceFile == IOEnv.AUSPEX_TRACE_FILE",
         "Trace == ndJsonDeserialize(TraceFile)",
@@ -166,7 +187,9 @@ def trace_module(spec: Spec, actions: Sequence[str], cfg: Config) -> str:
 
 
 def trace_cfg(cfg: Config) -> str:
-    constants = [f"    {k} = {v}" for k, v in cfg.constants.items()]
+    defined = cfg.expressions()
+    constants = [f"    {k} <- Const_{k}" if k in defined else f"    {k} = {v}"
+                 for k, v in cfg.constants.items()]
     return "\n".join(["SPECIFICATION TraceSpec", *(["CONSTANTS", *constants] if constants else []),
                       f"INVARIANT {USED_UP}", "CHECK_DEADLOCK FALSE", ""])
 
@@ -325,13 +348,24 @@ def print_verdict(v: Verdict, *, kept: bool) -> None:
         print(f"[accepted] {name}: all {v.steps} steps are legal behavior of the spec")
 
 
-def refuse_other_modules(spec: Spec, folder: Path, *, allow_host: bool) -> None:
-    """Let SANY say which modules the spec loads: the replay itself has to allow host access."""
-    r = subprocess.run([sys.executable, str(TLC), f"{spec.root}.tla", "--sany-only",
+def unreadable(printed: str) -> str:
+    """The first thing SANY has against a module. Warnings and its stack may follow."""
+    lines = printed.strip().splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith(("Semantic errors", "***Parse Error")):
+            lines = lines[i + 1:i + 4]
+            break
+    return " / ".join(lines[-3:])
+
+
+def refuse_other_modules(module: str, folder: Path, *, allow_host: bool) -> None:
+    """Let SANY read the spec and the constants, and say which modules they load: the replay itself has to
+    allow host access."""
+    r = subprocess.run([sys.executable, str(TLC), f"{module}.tla", "--sany-only",
                         *([HOST_FLAG] if allow_host else [])], cwd=folder, capture_output=True,
                        encoding="utf-8", errors="replace", check=False)
     if r.returncode:
-        raise SetupError(" / ".join((r.stderr.strip() or r.stdout.strip()).splitlines()[-3:]))
+        raise SetupError(unreadable(r.stderr.strip() or r.stdout))
 
 
 def replay_all(spec: Spec, cfg: Config, traces: dict[Path, list[Event]], base: Path, *,
@@ -344,7 +378,8 @@ def replay_all(spec: Spec, cfg: Config, traces: dict[Path, list[Event]], base: P
     for f in spec.modules[spec.root].path.parent.glob("*.tla"):
         if f.is_file():
             shutil.copy2(f, work / f.name)
-    refuse_other_modules(spec, work, allow_host=allow_host)
+    (work / f"Values_{spec.root}.tla").write_text(values_module(spec, cfg), encoding="utf-8")
+    refuse_other_modules(f"Values_{spec.root}", work, allow_host=allow_host)
     actions = sorted({e.action for events in traces.values() for e in events})
     (work / f"{module}.tla").write_text(trace_module(spec, actions, cfg), encoding="utf-8")
     (work / f"{module}.cfg").write_text(trace_cfg(cfg), encoding="utf-8")
@@ -429,6 +464,7 @@ def read_spec(path: Path, cfg: Config, *, allow_host: bool) -> Spec:
     unknown = [name for name in cfg.sets if name not in spec.own_variables()]
     if unknown:
         raise SetupError(f"{path}: \"sets\" names {', '.join(unknown)}, which isn't a variable of the spec")
+    check_constants(path, cfg, spec)
     return spec
 
 
@@ -456,22 +492,24 @@ def check_behavior(path: Path, cfg: Config, spec: Spec, cfgs: Sequence[str]) -> 
                          f"{cfg.next} would say nothing about what was checked")
 
 
-def other_constants(cfg: Config, cfgs: Sequence[str]) -> dict[str, str]:
+def other_constants(cfg: Config, spec: Spec, cfgs: Sequence[str]) -> dict[str, str]:
     """The constants whose value isn't one the main checks use, quotes aside: a string here often stands
-    for a model value there."""
+    for a model value there. A value that no cfg can hold stands there in a definition, as in `A <- B`."""
     def plain(text: str) -> str:
         return re.sub(r'["\s]', "", text)
 
     checked = {plain(c) for text in cfgs for c in cfg_constants(text)}
+    checked |= {f"{a}={plain(normal(d.body))}" for text in cfgs for a, b in cfg_overrides(text).items()
+                for d in spec.defs.get(b, [])}
+    defined = cfg.expressions()
+
+    def same(name: str, value: str) -> bool:
+        if name in defined:
+            return f"{name}={plain(normal(tokens(value)))}" in checked
+        return bool({plain(c) for c in cfg_constants(f"CONSTANT {name} = {value}")} & checked)
+
     given = {name: str(value) for name, value in cfg.constants.items()}
-    return {name: value for name, value in given.items()
-            if cfgs and not {plain(c) for c in cfg_constants(f"CONSTANT {name} = {value}")} & checked}
-
-
-def check_constants(path: Path, cfg: Config, spec: Spec) -> None:
-    loose = sorted(spec.constants - cfg.constants.keys())
-    if loose:
-        raise SetupError(f"{path}: no value for the constants {', '.join(loose)}")
+    return {name: value for name, value in given.items() if cfgs and not same(name, value)}
 
 
 def gather(a: argparse.Namespace, folder: Path) -> tuple[list[Path], int]:
@@ -517,9 +555,8 @@ def run(a: argparse.Namespace) -> int:
     free = free_actions(a.config, cfg, spec, known)
     cfgs = main_cfgs(a.config, cfg)
     check_behavior(a.config, cfg, spec, cfgs)
-    other = other_constants(cfg, cfgs)
+    other = other_constants(cfg, spec, cfgs)
     if a.config_only:
-        check_constants(a.config, cfg, spec)
         print(f"trace.json fits {Path(cfg.spec).name}: {len(known)} actions, {len(free)} of them free")
         print_other(other)
         return 0

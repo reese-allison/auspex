@@ -39,6 +39,8 @@ Install it from its own repository now: `/plugin install auspex --marketplace re
 - The model-to-code map can name functions (`app/lease.py#LeaseServer.request`), which survive edits above them.
   `correspondence_check.py` checks a map before the code exists (`--handoff`) and finds code that was rewritten
   since (`--compare`).
+- A constant in `trace.json` can be a record, a function, a sequence, a range or a set of those. TLC's config has no
+  form for them.
 - A sample CI job that runs these scripts.
 
 ### Fixed
@@ -47,6 +49,8 @@ Install it from its own repository now: `/plugin install auspex --marketplace re
   `tests/test_dishonest.py` has each one.
 - A model file could run programs on your machine, or make the checks look at another model than the one you read.
   A cloned repo could point a result file at one of your own files. All of these are refused.
+- A name in the `constants` of `trace.json` could replace a definition of the spec, or the comparison with the trace
+  itself, so that every trace fitted. Only the spec's constants may stand there now, and `Nat` and `Int`.
 - A script that crashed could pass for a check that failed, and a stage could then use an older result. A crash
   ends with 2 now, and old results are removed before a run.
 - `mutate.py` waited 300 seconds for each mutant without an end, and ran far more of them than it needed.
@@ -83,7 +87,8 @@ Other changes a program may notice:
 - `mutate.json` says `survived` in lower case. In `suite.json`, `targets` is always a list, and a broken action
   property has the result `action`.
 - `trace_check.py --json` prints an object; the list it used to print is in `results`. The replay has to use the
-  spec and the next-state relation that the main checks use.
+  spec and the next-state relation that the main checks use, and `constants` may name only the spec's constants,
+  `Nat` and `Int`.
 - `doctor.py` exits 1 when Java or a jar is missing.
 - A spec that loads `Json`, `IOUtils` or another module that touches the machine needs `--allow-host-access`, in
   `tlc.py` too.

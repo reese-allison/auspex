@@ -8,17 +8,20 @@ import json
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from itertools import accumulate
 from pathlib import Path
 
-from tla_cfg import ASSIGN, CFG_KEYWORDS, WORD
+from tla_cfg import CFG_KEYWORDS, WORD, fits_cfg
 from tla_env import SetupError, read_text
 from tla_text import Spec
-from tla_tokens import blank_comments, tokens
+from tla_tokens import blank_comments, nesting, tokens
 
 TRACE_FORMAT = 1  # of the trace files (assets/trace/FORMAT.md)
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 # Words a free action's quantifier may use besides the spec's own.
 PLAIN = {"DOMAIN", "SUBSET", "UNION", "TRUE", "FALSE", "BOOLEAN", "Nat", "Int", "Len", "Cardinality"}
+
+INFINITE = {"Nat", "Int"}  # sets TLC can't run through, so a cfg may give them a smaller value
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,10 @@ class Config:
     free_actions: Sequence[str] = ()
     free_budget: int = 0
     next: str = "Next"  # the spec's next-state relation
+
+    def expressions(self) -> dict[str, str]:
+        """The constants whose value TLC's config has no form for. A module has to define them."""
+        return {name: str(value) for name, value in self.constants.items() if not fits_cfg(str(value))}
 
 
 # --------------------------------------------------------------------------- reading the inputs
@@ -98,14 +105,21 @@ def read_trace(path: Path) -> list[Event]:
     return events
 
 
+def closed(text: str) -> bool:
+    """Does each bracket close, and none that isn't open? Then brackets around it hold all of it."""
+    depths = list(accumulate((nesting(t) for t in tokens(text)), initial=0))
+    return min(depths) == depths[-1] == 0
+
+
 def read_constants(raw: object, path: Path) -> dict[str, str | int]:
     if isinstance(raw, dict) and all(isinstance(v, (str, int)) and not isinstance(v, bool)
                                      for v in raw.values()):
-        for name, value in raw.items():  # they are pasted into a cfg, one to a line
+        for name, value in raw.items():  # they are pasted into a cfg or a module, one to a line
             text = str(value)
-            if not NAME.match(name) or "\n" in text or blank_comments(text) != text:
-                raise SetupError(f"{path}: constant {name!r} must be a name with a one-line value")
-            more = [w for w in WORD.findall(text) if w in CFG_KEYWORDS or w in ASSIGN]
+            if not NAME.match(name) or "\n" in text or blank_comments(text) != text or not closed(text):
+                raise SetupError(f"{path}: constant {name!r} must be a name with a one-line value, and its "
+                                 "brackets must close")
+            more = [w for w in WORD.findall(text) if w in CFG_KEYWORDS]
             if more:
                 raise SetupError(f"{path}: the value of {name} holds {', '.join(more)}, which TLC would read "
                                  "as another line of its config")
@@ -193,6 +207,18 @@ def actions_in(expr: str, spec: Spec, actions: Sequence[str]) -> set[str] | None
     here = names & set(actions)
     harmless = {n for n in names & spec.defs.keys() if not any(d.primes for d in spec.defs[n])}
     return here if here and names <= here | spec.constants | spec.variables | harmless else None
+
+
+def check_constants(path: Path, cfg: Config, spec: Spec) -> None:
+    """A value for any other name would replace a definition: a guard of the spec, or what the trace
+    module compares the log with."""
+    strange = sorted(cfg.constants.keys() - spec.constants - INFINITE)
+    if strange:
+        raise SetupError(f"{path}: \"constants\" names {', '.join(strange)}, which isn't a constant of the "
+                         "spec")
+    loose = sorted(spec.constants - cfg.constants.keys())
+    if loose:
+        raise SetupError(f"{path}: no value for the constants {', '.join(loose)}")
 
 
 def free_actions(path: Path, cfg: Config, spec: Spec, actions: Sequence[str]) -> set[str]:

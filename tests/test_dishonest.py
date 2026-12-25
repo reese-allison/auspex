@@ -789,6 +789,26 @@ class DishonestTraces(TempDirCase):
         self.assertIn("INVARIANT", self.out(r))
 
     @needs_community
+    def test_constant_that_replaces_a_definition(self) -> None:
+        # A cfg can give any definition another value: a guard of the spec, or what compares it with a trace.
+        spec = DOOR_SPEC.replace("Enter(p) ==\n    /\\ state = \"open\"",
+                                 "Ajar == state = \"open\"\nEnter(p) ==\n    /\\ Ajar")
+        steps = [ev("Enter", {"p": "ann"}, inside=["ann"])]
+        self.assertExit(self.replay(steps, spec), 1)
+        for name, value in (("Ajar", "TRUE"), ("MatchVars", "TRUE"), ("TraceIncomplete", "FALSE"),
+                            ("Trace", "<<>>"), ("Enter", "1")):
+            with self.subTest(name):
+                r = self.replay(steps, spec, constants={**DOOR_TRACE_CFG["constants"], name: value})
+                self.assertExit(r, 2)
+                self.assertIn(f"{name}, which isn't a constant of the spec", self.out(r))
+
+    def test_constant_that_brings_a_definition(self) -> None:
+        for value in ('{"ann"} ndJsonDeserialize(f) == <<>>', '{"ann"}) Extra == (1', '{"ann"} ===='):
+            with self.subTest(value):
+                r = self.replay([ev("Open", state="open")], DOOR_SPEC, constants={"People": value})
+                self.assertExit(r, 2)
+
+    @needs_community
     def test_next_that_no_check_looked_at(self) -> None:
         spec = DOOR_SPEC.replace("Spec ==", "Slip(p) == p \\in People /\\ inside' = {p}\n"
                                  "    /\\ UNCHANGED <<state, opens>>\n"
@@ -829,11 +849,26 @@ class DishonestTraces(TempDirCase):
             self.assertExit(r, 0)
             self.assertIn("another value than in checks.json: Fix = FALSE\n", r.stdout)
 
+    def test_constants_a_cfg_can_only_point_at(self) -> None:
+        spec = DOOR_SPEC.replace("CONSTANT People", "CONSTANTS People, Fix, Max").replace(
+            "Next ==", "Few == [p \\in People |-> 3]\nNext ==")
+        self.checked("SPECIFICATION Spec\nCONSTANTS People = {ann, bob}\nFix = TRUE\nMax <- Few\n")
+        # The last one holds `Fix = TRUE`, which the checks have too.
+        for value, other in (("[p  \\in People|->3]", False), ("[p \\in People |-> 9]", True),
+                             ("CHOOSE n \\in {9} : Fix = TRUE", True)):
+            with self.subTest(value):
+                r = self.replay([ev("Open", state="open")], spec, "--config-only",
+                                constants={"People": '{"bob", "ann"}', "Fix": "TRUE", "Max": value})
+                self.assertExit(r, 0)
+                self.assertEqual(f"than in checks.json: Max = {value}\n" in r.stdout, other)
+
     def test_command_in_the_trace_config(self) -> None:
         mark = (self.tmp / "ran").as_posix()
         cmd = f'IOExec(<<"touch", "{mark}">>).exitValue = 0'
         cfgs: list[Json] = [{"free_actions": [f"Open /\\ {cmd}"], "free_budget": 1},
                             {"constants": {"People": f'IF {cmd} THEN {{"ann"}} ELSE {{}}'}},
+                            {"constants": {"People": f'{{IOExec(<<"touch", "{mark}">>)}}'}},
+                            {"constants": {"People": f'LET IO == INSTANCE IOUtils IN {{IO!{cmd}}}'}},
                             {"constants": {"People": "{\"ann\"}\nINIT Other"}}]
         for cfg in cfgs:
             r = self.replay([ev("Open", state="open")], DOOR_SPEC, **cfg)
