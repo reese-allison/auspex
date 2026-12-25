@@ -25,6 +25,7 @@ CHECKING = ("INVARIANT", "PROPERTY")
 BEHAVIOR = ("SPECIFICATION", "INIT", "NEXT")
 NARROWING = ("CONSTRAINT", "ACTION_CONSTRAINT", "VIEW")  # each leaves states out of a run
 ASSIGN = ("=", "<-")
+CFG_VALUE = re.compile(rf"\d+|{STRING}|[A-Za-z_][A-Za-z0-9_]*")
 
 Sections = dict[str, list[str]]
 
@@ -103,6 +104,15 @@ def split_top(s: str, sep: str) -> list[str]:
         i += len(piece)
     parts.append("".join(cur).strip())
     return parts
+
+
+def fits_cfg(value: str) -> bool:
+    """Has TLC's config a form for this value? It takes a number, a string, a name (TRUE, FALSE, or else a
+    model value) and a set of those. It has none for a record, a function, a sequence, `1..3` or -1."""
+    text = value.strip()
+    if text.startswith("{") and text.endswith("}"):
+        return all(fits_cfg(x) for x in split_top(text[1:-1], ",") if x)
+    return bool(CFG_VALUE.fullmatch(text))
 
 
 def assignments(words: list[str]) -> list[tuple[str, str, list[str]]]:

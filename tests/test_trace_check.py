@@ -18,6 +18,7 @@ from support import DOOR_SPEC, DOOR_TRACE_CFG, TempDirCase, ev, needs_community,
 
 import trace_check as tch
 import trace_inputs as tin
+from tla_cfg import fits_cfg
 from tla_env import SetupError
 from tla_text import Spec
 
@@ -57,13 +58,20 @@ class Helpers(SpecCase):
         mod = tch.trace_module(self.spec(), ["Enter", "Open"],
                                tin.Config("Door.tla", sets=["inside"], free_actions=["Close"],
                                           free_budget=2))
-        self.assertIn("EXTENDS Door, Json, IOUtils", mod)
+        self.assertIn("EXTENDS Values_Door, Json, IOUtils", mod)
         self.assertIn('Ev.action = "Enter" /\\ "p" \\in DOMAIN Ev.args /\\ Enter(Ev.args.p)', mod)
         self.assertIn("{Ev.vars.inside[i] : i \\in DOMAIN Ev.vars.inside}", mod)
         self.assertIn("f_ < 2", mod)
         cfg = tch.trace_cfg(tin.Config(**DOOR_TRACE_CFG))
         self.assertIn('People = {"ann", "bob"}', cfg)
         self.assertIn("INVARIANT TraceIncomplete", cfg)
+
+    def test_a_constant_no_cfg_can_hold_is_defined_in_a_module(self) -> None:
+        cfg = tin.Config("Door.tla", constants={"None": "None", "Max": 3, "Trees": "{[up |-> None]}"})
+        self.assertIn("EXTENDS Door,", tch.values_module(self.spec(), cfg))
+        self.assertIn("\nConst_Trees == ({[up |-> None]})\n====", tch.values_module(self.spec(), cfg))
+        self.assertIn("CONSTANTS\n    None = None\n    Max = 3\n    Trees <- Const_Trees\n",
+                      tch.trace_cfg(cfg))
 
     def test_no_free_steps_without_free_actions(self) -> None:
         mod = tch.trace_module(self.spec(), ["Open"], tin.Config("Door.tla", free_budget=3))
@@ -226,6 +234,43 @@ class Replay(DoorCase):
         r = run(TRACE_CHECK, none, trace)
         self.assertExit(r, 1)
         self.assertIn("step 2 of 2", r.stdout)
+
+    def test_constants_that_are_records_and_functions(self) -> None:
+        # Each shape a door can start in: by whom, and how often it was opened by each person.
+        text = DOOR_SPEC.replace("CONSTANT People", "CONSTANTS People, None, Shapes")
+        write(self.dir / "Door.tla", text.replace(
+            "Init == state = \"closed\" /\\ opens = 0",
+            "Init == state = \"closed\" /\\ \\E s \\in Shapes : s.by = None /\\ opens = s.opens[\"ann\"]"))
+        trace = self.trace("shaped.ndjson", [ev("Open", state="open", opens=5)])
+
+        def replay(none: str, shapes: str) -> subprocess.CompletedProcess[str]:
+            constants = {**DOOR_TRACE_CFG["constants"], "None": none, "Shapes": shapes}
+            return run(TRACE_CHECK, write(self.dir / "shaped.json", json.dumps(
+                {**DOOR_TRACE_CFG, "constants": constants})), trace)
+
+        for none in ("None", "\"none\""):  # a model value has to stay one
+            with self.subTest(none):
+                self.assertExit(replay(none, "{[by |-> None, opens |-> [p \\in People |-> 4]]}"), 0)
+                r = replay(none, "{[by |-> None, opens |-> [p \\in People |-> n]] : n \\in {0, 5}}")
+                self.assertExit(r, 1)
+                self.assertIn("step 1 of 1", r.stdout)
+        r = replay("None", "{[by |-> nobody, opens |-> <<>>]}")
+        self.assertExit(r, 2)
+        self.assertIn("Unknown operator: `nobody'", r.stderr)
+        r = replay("None", "{[by |-> ]}")
+        self.assertExit(r, 2)
+        self.assertIn("Encountered \"]\"", r.stderr)
+        r = replay("None", "{[by |-> state]}")
+        self.assertExit(r, 2)
+        self.assertIn("substitutes constant Shapes with non-constant", r.stdout)
+
+    def test_an_infinite_set_may_be_cut(self) -> None:
+        write(self.dir / "Door.tla", DOOR_SPEC.replace("opens' = opens + 1", "opens' \\in Nat"))
+        trace = self.trace("nat.ndjson", [ev("Open", state="open", opens=4)])
+        for value, code in (("0..4", 0), ("{0, 1, 2, 3}", 1)):
+            cfg = write(self.dir / "nat.json", json.dumps(
+                {**DOOR_TRACE_CFG, "constants": {**DOOR_TRACE_CFG["constants"], "Nat": value}}))
+            self.assertExit(run(TRACE_CHECK, cfg, trace), code)
 
     def test_tlc_error_exits_2(self) -> None:
         lost = DOOR_SPEC.replace("vars == <<state, opens, inside>>", "")
@@ -408,10 +453,17 @@ class Names(SpecCase):
         good: dict[str, object] = {"N": 3, "P": "{1}"}
         self.assertEqual(tin.read_constants(good, Path("t")), good)
         bad_ones: list[object] = [[], {"N": True}, {"N": 1.5}, {"N": [1]}, {"N": "1\nINIT Other"},
-                                  {"N = 1 M": 2}]
+                                  {"N = 1 M": 2}, {"N": "1) Next2 == (2"}, {"N": "<<1"}]
         for bad in bad_ones:
             with self.assertRaises(SetupError):
                 tin.read_constants(bad, Path("t"))
+
+    def test_which_values_a_cfg_can_hold(self) -> None:
+        for value in ("3", "\"a, b\"", "TRUE", "None", "{}", "{ {a, b}, {\"[\"} }"):
+            self.assertTrue(fits_cfg(value), value)
+        for value in ("-1", "1..3", "<<>>", "[a |-> 1]", "{[a |-> 1]}", "{1} \\cup {2}", "[p \\in P |-> 1]",
+                      "1 2", ""):
+            self.assertFalse(fits_cfg(value), value)
 
     def test_budget(self) -> None:
         self.assertEqual([tin.read_budget(x, Path("t")) for x in (0, 3, " 2 ")], [0, 3, 2])
